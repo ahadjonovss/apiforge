@@ -7,6 +7,7 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  Link2,
   Pencil,
   Trash2,
 } from 'lucide-react'
@@ -36,6 +37,7 @@ export interface TreeHandlers {
   onDeleteEndpoint: (endpointId: string) => void
   onDuplicateEndpoint: (endpoint: RequestDef) => void
   onAddExample: (endpoint: RequestDef) => void
+  onCopyLink: (endpoint: RequestDef) => void
 }
 
 function positionAt(event: DragEvent<HTMLElement>, nestable: boolean): DropPosition {
@@ -197,6 +199,11 @@ function EndpointRow({
       label: t('tree.addExample'),
       icon: <BookOpen className="size-3.5" />,
       onClick: () => handlers.onAddExample(endpoint),
+    },
+    {
+      label: t('tree.copyLink'),
+      icon: <Link2 className="size-3.5" />,
+      onClick: () => handlers.onCopyLink(endpoint),
     },
     {
       label: t('tree.duplicate'),

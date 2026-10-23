@@ -11,7 +11,7 @@ import { AuthShell } from './auth-shell'
 import { AuthErrorNote, AuthSuccessNote } from './auth-error-note'
 import { useT } from '@/app/providers/i18n-provider'
 
-export function LoginPage() {
+export function LoginPage({ next = null }: { next?: string | null }) {
   const navigate = useNavigate()
   const t = useT()
   const status = useAuthStore((state) => state.status)
@@ -38,8 +38,10 @@ export function LoginPage() {
   }, [clearError])
 
   useEffect(() => {
-    if (status === 'authenticated') void navigate({ to: '/workspaces' })
-  }, [status, navigate])
+    if (status !== 'authenticated') return
+    if (next) void navigate({ href: next, replace: true })
+    else void navigate({ to: '/workspaces' })
+  }, [status, next, navigate])
 
   const onSubmit = handleSubmit(async (values) => {
     setNotice(null)

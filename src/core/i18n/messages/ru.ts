@@ -267,6 +267,8 @@ export const ru: typeof uz = {
   'tree.actions': 'Действия',
   'tree.addExample': 'Добавить пример ответа',
   'tree.duplicate': 'Дублировать',
+  'tree.copyLink': 'Скопировать ссылку',
+  'tree.linkCopied': 'Ссылка скопирована',
   'tree.collapse': 'Свернуть список',
   'tree.expand': 'Развернуть список',
   'folder.addInside': 'Папку внутрь',

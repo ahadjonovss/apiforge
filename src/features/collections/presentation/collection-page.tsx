@@ -5,7 +5,9 @@ import {
   ArrowLeft,
   BookOpen,
   BookText,
+  Check,
   FilePlus2,
+  Link2,
   FolderPlus,
   Home,
   PanelLeftClose,
@@ -29,6 +31,7 @@ import { RequestPanel } from '@/features/request/presentation/request-panel'
 import { ResponsePanel } from '@/features/request/presentation/response-panel'
 import { EndpointDocs } from '@/features/request/presentation/endpoint-docs'
 import { EndpointResponses } from '@/features/request/presentation/endpoint-responses'
+import { ancestorFolderIds, endpointLink } from '../application/endpoint-link'
 import { buildTree } from '../application/tree'
 import type { Folder } from '../domain/folder'
 import { useConfirm } from '@/shared/ui/confirm-dialog'
@@ -46,9 +49,11 @@ import { useT } from '@/app/providers/i18n-provider'
 export function CollectionPage({
   workspaceId,
   collectionId,
+  linkedEndpointId = null,
 }: {
   workspaceId: string
   collectionId: string
+  linkedEndpointId?: string | null
 }) {
   const t = useT()
   const current = useCollectionsStore((state) => state.current)
@@ -78,6 +83,8 @@ export function CollectionPage({
   const [endpointModal, setEndpointModal] = useState<{ endpoint: RequestDef | null; parentId: string | null } | null>(null)
   const [variableEdit, setVariableEdit] = useState<string | null>(null)
   const [collapsed, setCollapsed] = useState(false)
+  const [linkedId, setLinkedId] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
   const sidebarRef = usePanelRef()
 
   const drag = useTreeDrag((dragged, target, position) => {
@@ -202,6 +209,46 @@ export function CollectionPage({
     setActiveTab,
   ])
 
+  useEffect(() => {
+    if (!linkedEndpointId || linkedEndpointId === linkedId) return
+    if (!current || current.id !== collectionId || loading) return
+
+    setLinkedId(linkedEndpointId)
+    void navigate({
+      to: '/workspace/$workspaceId/collection/$collectionId',
+      params: { workspaceId, collectionId },
+      search: {},
+      replace: true,
+    })
+
+    const found = endpoints.find((endpoint) => endpoint.id === linkedEndpointId)
+    if (!found) return
+
+    setExpanded((open) => {
+      const next = new Set(open)
+      for (const id of ancestorFolderIds(folders, found)) next.add(id)
+      return next
+    })
+
+    const open = useTabsStore.getState()
+    if (open.tabs.some((tab) => tab.id === found.id)) setActiveTab(found.id)
+    else openTab(found, inherited)
+    setView('endpoint')
+  }, [
+    linkedEndpointId,
+    linkedId,
+    current,
+    collectionId,
+    loading,
+    endpoints,
+    folders,
+    inherited,
+    navigate,
+    workspaceId,
+    openTab,
+    setActiveTab,
+  ])
+
   const openIds = useMemo(
     () =>
       tabs
@@ -231,6 +278,15 @@ export function CollectionPage({
     if (existing) setActiveTab(existing.id)
     else openTab(endpoint, inherited)
     setView('endpoint')
+  }
+
+  const copyLink = (endpointId: string) => {
+    void navigator.clipboard
+      .writeText(endpointLink(window.location.origin, workspaceId, collectionId, endpointId))
+      .then(() => {
+        setCopied(true)
+        window.setTimeout(() => setCopied(false), 1500)
+      })
   }
 
   const handlers: TreeHandlers = {
@@ -270,6 +326,7 @@ export function CollectionPage({
       openEndpoint(endpoint)
       setPanel('responses')
     },
+    onCopyLink: (endpoint) => copyLink(endpoint.id),
     onDeleteEndpoint: (endpointId) =>
       ask({
         title: t('confirm.deleteEndpoint', {
@@ -402,6 +459,13 @@ export function CollectionPage({
             )}
           </div>
 
+          {copied && (
+            <div className="flex items-center gap-1.5 border-t border-border px-3 py-2 text-[11px] text-status-success">
+              <Check className="size-3" />
+              {t('tree.linkCopied')}
+            </div>
+          )}
+
           {error && (
             <div className="border-t border-border p-2">
               <DataErrorNote error={error} />
@@ -440,6 +504,20 @@ export function CollectionPage({
               </span>
               <div className="flex shrink-0 items-center gap-2">
                 <SaveStatus tab={activeTab} />
+                <button
+                  type="button"
+                  aria-label={t('tree.copyLink')}
+                  title={t('tree.copyLink')}
+                  onClick={() => copyLink(activeTab.id)}
+                  className="flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] text-muted-foreground transition hover:text-foreground"
+                >
+                  {copied ? (
+                    <Check className="size-3 text-status-success" />
+                  ) : (
+                    <Link2 className="size-3" />
+                  )}
+                  {t('tree.copyLink')}
+                </button>
                 <button
                   type="button"
                   onClick={() =>

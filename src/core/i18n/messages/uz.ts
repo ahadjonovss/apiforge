@@ -265,6 +265,8 @@ export const uz = {
   'tree.actions': 'Amallar',
   'tree.addExample': "Javob misoli qo'shish",
   'tree.duplicate': 'Nusxa olish',
+  'tree.copyLink': 'Havolani nusxalash',
+  'tree.linkCopied': 'Havola nusxalandi',
   'tree.collapse': "Ro'yxatni yopish",
   'tree.expand': "Ro'yxatni ochish",
   'folder.addInside': 'Ichiga papka',

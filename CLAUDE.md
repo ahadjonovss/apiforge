@@ -533,6 +533,30 @@ ro'yxatni **butunlay almashtiradi** (`id` serverda beriladi). Ya'ni agent avval
 `get_endpoint` bilan borini o'qib, keyin to'liq ro'yxatni yuborishi kerak;
 maydon berilmasa ro'yxat tegilmaydi, `[]` esa uni tozalaydi.
 
+## Endpoint havolasi
+
+Har bir endpoint havola bilan ulashiladi:
+`/workspace/{wid}/collection/{cid}?endpoint={eid}`. Havola **ochiq emas** — uni
+ochgan odam tizimga kirgan va ish maydoni a'zosi bo'lishi shart. Shu sababli
+`firestore.rules` tegilmagan va hech narsa tashqariga chiqmaydi.
+
+Link qo'llanilgach **URL dan o'chiriladi** (`search: {}`, `replace: true`): aks holda
+foydalanuvchi boshqa endpointga o'tgandan keyin ham manzil qatorida eski `endpoint`
+turardi va undan nusxa olgan odam noto'g'ri havolani ulashardi. Nusxalash uchun
+alohida tugma bor — endpoint sarlavhasida va qator menyusida; `endpointLink` sof
+funksiya, qismlar `encodeURIComponent` dan o'tadi.
+
+Havola ochilganda endpointning barcha ota papkalari yoziladi (`ancestorFolderIds`),
+aks holda tab ochilsa ham daraxtda yopiq papka ichida ko'rinmay qolardi.
+
+**Kirmagan odam uchun `?next=`.** `RequireAuth` `/login` ga yo'naltirganda joriy
+manzilni `next` da olib ketadi, `LoginPage` esa kirgandan keyin o'sha yerga qaytaradi —
+bo'lmasa ulashilgan havola aynan o'zi kerak bo'lgan odamda, kirish sahifasida uzilib
+qolardi. `features/auth/application/next-path.ts` dagi `safeNextPath` faqat bitta `/`
+bilan boshlanadigan ichki yo'lni o'tkazadi: `//evil.com` va `/\evil.com` protokolga
+nisbiy manzil bo'lib ochiq redirect hosil qilardi, `/login` va `/register` esa siklga
+olib kelardi.
+
 ## Postman import
 
 `features/import` — Postman Collection v2.x JSON'ini o'qiydi.

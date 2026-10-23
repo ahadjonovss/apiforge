@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
+import { safeNextPath } from '../application/next-path'
 import { useAuthStore } from './auth-store'
 import { useT } from '@/app/providers/i18n-provider'
 
@@ -10,7 +11,13 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const status = useAuthStore((state) => state.status)
 
   useEffect(() => {
-    if (status === 'anonymous') void navigate({ to: '/login', replace: true })
+    if (status !== 'anonymous') return
+    const next = safeNextPath(`${window.location.pathname}${window.location.search}`)
+    void navigate({
+      to: '/login',
+      search: next ? { next } : {},
+      replace: true,
+    })
   }, [status, navigate])
 
   if (status !== 'authenticated') {

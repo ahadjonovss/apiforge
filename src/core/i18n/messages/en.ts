@@ -267,6 +267,8 @@ export const en: typeof uz = {
   'tree.actions': 'Actions',
   'tree.addExample': 'Add response example',
   'tree.duplicate': 'Duplicate',
+  'tree.copyLink': 'Copy link',
+  'tree.linkCopied': 'Link copied',
   'tree.collapse': 'Collapse sidebar',
   'tree.expand': 'Expand sidebar',
   'folder.addInside': 'Folder inside',
