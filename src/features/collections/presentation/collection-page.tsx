@@ -31,7 +31,10 @@ import { RequestPanel } from '@/features/request/presentation/request-panel'
 import { ResponsePanel } from '@/features/request/presentation/response-panel'
 import { EndpointDocs } from '@/features/request/presentation/endpoint-docs'
 import { EndpointResponses } from '@/features/request/presentation/endpoint-responses'
-import { ancestorFolderIds, endpointLink } from '../application/endpoint-link'
+import { ancestorFolderIds, endpointLink, folderChainIds, folderLink } from '../application/endpoint-link'
+import { endpointScope, folderScope, type ExportScope } from '../application/export-scope'
+import { buildPostmanCollection } from '@/features/import/application/build-postman'
+import { downloadJson, slugify } from '@/core/lib/download'
 import { buildTree } from '../application/tree'
 import type { Folder } from '../domain/folder'
 import { useConfirm } from '@/shared/ui/confirm-dialog'
@@ -50,10 +53,12 @@ export function CollectionPage({
   workspaceId,
   collectionId,
   linkedEndpointId = null,
+  linkedFolderId = null,
 }: {
   workspaceId: string
   collectionId: string
   linkedEndpointId?: string | null
+  linkedFolderId?: string | null
 }) {
   const t = useT()
   const current = useCollectionsStore((state) => state.current)
@@ -85,6 +90,7 @@ export function CollectionPage({
   const [collapsed, setCollapsed] = useState(false)
   const [linkedId, setLinkedId] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [highlightId, setHighlightId] = useState<string | null>(null)
   const sidebarRef = usePanelRef()
 
   const drag = useTreeDrag((dragged, target, position) => {
@@ -249,6 +255,30 @@ export function CollectionPage({
     setActiveTab,
   ])
 
+  useEffect(() => {
+    if (!linkedFolderId || linkedFolderId === linkedId) return
+    if (!current || current.id !== collectionId || loading) return
+
+    setLinkedId(linkedFolderId)
+    void navigate({
+      to: '/workspace/$workspaceId/collection/$collectionId',
+      params: { workspaceId, collectionId },
+      search: {},
+      replace: true,
+    })
+
+    const chain = folderChainIds(folders, linkedFolderId)
+    if (chain.length === 0) return
+
+    setExpanded((open) => {
+      const next = new Set(open)
+      for (const id of chain) next.add(id)
+      return next
+    })
+    setHighlightId(linkedFolderId)
+    window.setTimeout(() => setHighlightId(null), 2500)
+  }, [linkedFolderId, linkedId, current, collectionId, loading, folders, navigate, workspaceId])
+
   const openIds = useMemo(
     () =>
       tabs
@@ -280,18 +310,37 @@ export function CollectionPage({
     setView('endpoint')
   }
 
-  const copyLink = (endpointId: string) => {
-    void navigator.clipboard
-      .writeText(endpointLink(window.location.origin, workspaceId, collectionId, endpointId))
-      .then(() => {
-        setCopied(true)
-        window.setTimeout(() => setCopied(false), 1500)
-      })
+  const copy = (link: string) => {
+    void navigator.clipboard.writeText(link).then(() => {
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
+    })
+  }
+
+  const copyLink = (endpointId: string) =>
+    copy(endpointLink(window.location.origin, workspaceId, collectionId, endpointId))
+
+  const exportScope = (scope: ExportScope | null) => {
+    if (!current || !scope) return
+    downloadJson(
+      `${slugify(scope.name)}.postman_collection.json`,
+      buildPostmanCollection({
+        name: scope.name,
+        docs: current.docs,
+        baseUrl: current.baseUrl,
+        headers: current.headers,
+        auth: current.auth,
+        variables: current.variables,
+        folders: scope.folders,
+        endpoints: scope.endpoints,
+      }),
+    )
   }
 
   const handlers: TreeHandlers = {
     activeId: activeTabId,
     expanded,
+    highlightId,
     drag,
     onToggle: (folderId) =>
       setExpanded((current) => {
@@ -327,6 +376,10 @@ export function CollectionPage({
       setPanel('responses')
     },
     onCopyLink: (endpoint) => copyLink(endpoint.id),
+    onCopyFolderLink: (folder) =>
+      copy(folderLink(window.location.origin, workspaceId, collectionId, folder.id)),
+    onExportEndpoint: (endpoint) => exportScope(endpointScope(endpoint)),
+    onExportFolder: (folder) => exportScope(folderScope(folders, endpoints, folder.id)),
     onDeleteEndpoint: (endpointId) =>
       ask({
         title: t('confirm.deleteEndpoint', {

@@ -267,6 +267,7 @@ export const uz = {
   'tree.duplicate': 'Nusxa olish',
   'tree.copyLink': 'Havolani nusxalash',
   'tree.linkCopied': 'Havola nusxalandi',
+  'tree.exportPostman': 'Postman uchun eksport',
   'tree.collapse': "Ro'yxatni yopish",
   'tree.expand': "Ro'yxatni ochish",
   'folder.addInside': 'Ichiga papka',

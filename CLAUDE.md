@@ -533,12 +533,16 @@ ro'yxatni **butunlay almashtiradi** (`id` serverda beriladi). Ya'ni agent avval
 `get_endpoint` bilan borini o'qib, keyin to'liq ro'yxatni yuborishi kerak;
 maydon berilmasa ro'yxat tegilmaydi, `[]` esa uni tozalaydi.
 
-## Endpoint havolasi
+## Endpoint va papka havolasi
 
-Har bir endpoint havola bilan ulashiladi:
-`/workspace/{wid}/collection/{cid}?endpoint={eid}`. Havola **ochiq emas** — uni
-ochgan odam tizimga kirgan va ish maydoni a'zosi bo'lishi shart. Shu sababli
-`firestore.rules` tegilmagan va hech narsa tashqariga chiqmaydi.
+Endpoint ham, papka ham havola bilan ulashiladi:
+`/workspace/{wid}/collection/{cid}?endpoint={eid}` va `…?folder={fid}`. Havola
+**ochiq emas** — uni ochgan odam tizimga kirgan va ish maydoni a'zosi bo'lishi
+shart. Shu sababli `firestore.rules` tegilmagan va hech narsa tashqariga chiqmaydi.
+
+Papkada ochiladigan sahifa yo'q, shuning uchun papka havolasi butun zanjirni
+yozadi va papkani 2.5 soniya ramka bilan ajratadi — aks holda havola bosilganda
+ko'zga ko'rinadigan hech narsa o'zgarmasdi.
 
 Link qo'llanilgach **URL dan o'chiriladi** (`search: {}`, `replace: true`): aks holda
 foydalanuvchi boshqa endpointga o'tgandan keyin ham manzil qatorida eski `endpoint`
@@ -576,6 +580,32 @@ body JSON'ga o'giriladi (bu ham ogohlantiriladi).
 
 Parser buzuq ma'lumotda yiqilmaydi: notanish metod GET ga, notanish auth `none` ga
 tushadi, `info` yo'q fayl esa aniq xato bilan rad etiladi.
+
+## Postman eksporti
+
+Teskari yo'nalish `application/build-postman.ts` da, o'sha feature ichida — Postman
+formatini biladigan kod bitta joyda tursin uchun. Sof funksiya: tekis papka va
+endpoint ro'yxati → v2.1 kolleksiya obyekti. Nimani eksport qilishni
+`collections/application/export-scope.ts` tanlaydi: `folderScope` butun ostki
+daraxtni oladi va bevosita bolalarni ildizga ko'taradi, `endpointScope` esa bitta
+so'rovni. Ikkalasida ham hosil bo'lgan kolleksiya o'sha papka yoki endpoint nomi
+bilan ataladi.
+
+**Meros eksportda yoyiladi.** APIForge'da `baseUrl`, headerlar va auth to'plam
+darajasida turadi va so'rov yuborilayotganda qo'llanadi; Postman'da bunday meros
+yo'q. Shuning uchun to'plam headerlari har bir so'rovga **ko'chiriladi** (nom
+to'qnashsa endpoint g'olib — `build-http-call` dagi qoidaning o'zi), `baseUrl` esa
+`{{baseUrl}}` o'zgaruvchisiga aylanadi va nisbiy manzillarga prefiks bo'ladi.
+Absolyut manzil tegilmaydi. Aks holda bitta papkani eksport qilgan odam Postman'da
+ishlamaydigan so'rovlar to'plamini olardi.
+
+`responseDocs` → `response[]`. `status` matn bo'lgani uchun `code` ni to'g'ridan
+`parseInt` qilib bo'lmaydi: `4xx` dan `4` chiqardi. Shuning uchun faqat uch xonali
+raqam o'zi olinadi, `Nxx` guruhi `N*100` ga aylanadi, qolgani `200`; asl matn
+`status` da saqlanib qoladi.
+
+Eksport qilinmaydigan narsalar: `captures` va `script` (ular `af.*` da, Postman
+esa `pm.*` kutadi) hamda `binary` body (fayl baribir saqlanmaydi).
 
 ## Xatolarni tasniflash
 

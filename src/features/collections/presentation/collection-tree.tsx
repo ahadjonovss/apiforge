@@ -9,6 +9,7 @@ import {
   FolderPlus,
   Link2,
   Pencil,
+  Share2,
   Trash2,
 } from 'lucide-react'
 import type { DragEvent } from 'react'
@@ -26,6 +27,7 @@ import { useT } from '@/app/providers/i18n-provider'
 export interface TreeHandlers {
   activeId: string | null
   expanded: Set<string>
+  highlightId: string | null
   drag: TreeDrag
   onToggle: (folderId: string) => void
   onOpenEndpoint: (endpoint: RequestDef) => void
@@ -38,6 +40,9 @@ export interface TreeHandlers {
   onDuplicateEndpoint: (endpoint: RequestDef) => void
   onAddExample: (endpoint: RequestDef) => void
   onCopyLink: (endpoint: RequestDef) => void
+  onCopyFolderLink: (folder: FolderModel) => void
+  onExportEndpoint: (endpoint: RequestDef) => void
+  onExportFolder: (folder: FolderModel) => void
 }
 
 function positionAt(event: DragEvent<HTMLElement>, nestable: boolean): DropPosition {
@@ -112,6 +117,17 @@ function FolderRow({
       onClick: () => handlers.onCreateEndpoint(node.folder.id),
     },
     {
+      label: t('tree.copyLink'),
+      icon: <Link2 className="size-3.5" />,
+      onClick: () => handlers.onCopyFolderLink(node.folder),
+      separated: true,
+    },
+    {
+      label: t('tree.exportPostman'),
+      icon: <Share2 className="size-3.5" />,
+      onClick: () => handlers.onExportFolder(node.folder),
+    },
+    {
       label: t('common.edit'),
       icon: <Pencil className="size-3.5" />,
       onClick: () => handlers.onEditFolder(node.folder),
@@ -131,6 +147,7 @@ function FolderRow({
         {...dnd}
         className={cn(
           'group flex items-center gap-1 rounded-md py-1 pr-1 transition hover:bg-accent/50',
+          handlers.highlightId === node.folder.id && 'ring-1 ring-primary bg-accent',
           dnd.className,
         )}
         style={{ paddingLeft: `${depth * 12 + 4}px` }}
@@ -204,6 +221,11 @@ function EndpointRow({
       label: t('tree.copyLink'),
       icon: <Link2 className="size-3.5" />,
       onClick: () => handlers.onCopyLink(endpoint),
+    },
+    {
+      label: t('tree.exportPostman'),
+      icon: <Share2 className="size-3.5" />,
+      onClick: () => handlers.onExportEndpoint(endpoint),
     },
     {
       label: t('tree.duplicate'),

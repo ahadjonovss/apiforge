@@ -269,6 +269,7 @@ export const ru: typeof uz = {
   'tree.duplicate': 'Дублировать',
   'tree.copyLink': 'Скопировать ссылку',
   'tree.linkCopied': 'Ссылка скопирована',
+  'tree.exportPostman': 'Экспорт для Postman',
   'tree.collapse': 'Свернуть список',
   'tree.expand': 'Развернуть список',
   'folder.addInside': 'Папку внутрь',
