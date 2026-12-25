@@ -44,7 +44,7 @@ function Section({
 }
 
 function IdentityCard() {
-  const t = useT()
+  const { t, locale } = useI18n()
   const user = useAuthStore((state) => state.user)
   const pending = useAuthStore((state) => state.pending)
   const sendEmailVerification = useAuthStore((state) => state.sendEmailVerification)
@@ -99,16 +99,16 @@ function IdentityCard() {
 
         <dl className="mt-4 grid w-full gap-2 text-xs">
           <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">{t('profile.userId')}</dt>
-            <dd className="truncate font-mono text-[11px]">{user.id}</dd>
+            <dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t('profile.userId')}</dt>
+            <dd className="min-w-0 truncate font-mono text-[11px]">{user.id}</dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">{t('profile.createdAt')}</dt>
-            <dd>{formatDateTime(user.createdAt)}</dd>
+            <dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t('profile.createdAt')}</dt>
+            <dd>{formatDateTime(user.createdAt, locale)}</dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">{t('profile.lastSignIn')}</dt>
-            <dd>{formatDateTime(user.lastSignInAt)}</dd>
+            <dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t('profile.lastSignIn')}</dt>
+            <dd>{formatDateTime(user.lastSignInAt, locale)}</dd>
           </div>
         </dl>
       </div>

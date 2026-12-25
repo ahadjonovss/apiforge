@@ -315,6 +315,25 @@ param, body — hammasida ishlatiladi, `build-http-call` ichida chaqiriladi.
 uchun interpolation hozircha hech nima almashtirmaydi. Environment feature'i qo'shilganda
 ulanadi.
 
+## Identifikatsiya (ikonka va rang)
+
+Ish maydoni, jamoa va to'plamda `icon` (kalit, masalan `server`) va `color`
+(`orange|blue|violet|emerald|rose|amber|cyan|slate`) maydonlari bor. Eski hujjatlarda
+ular yo'q — `readAppearance` standart qiymat beradi (maydon layers/orange, jamoa
+users/slate, to'plam folder/blue), migratsiya kerak emas.
+
+Ranglar `index.css` da `--entity-*` tokenlari; `shared/ui/entity-tone.ts` ularni
+Tailwind sinflariga (to'liq literal, shuning uchun purge buzilmaydi) xaritalaydi.
+`EntityTile` — rangli plitka, `IconColorPicker` — tanlash, `EntityFormDialog` —
+uchala turdagi yaratish/tahrirlash oynasi. Ikonka kaliti `shared/ui/entity-icons.ts`
+dagi reestrda; noma'lum kalit `folder` ga tushadi.
+
+Ish maydoni sahifasi `workspace.$workspaceId._tabs.*` marshrutlari (pathless layout):
+Umumiy / To'plamlar / Jamoalar / A'zolar / Hujjatlar tablari alohida URL.
+
+Avatar rangi hujjatda saqlanmaydi: `localStorage` da (qurilma bo'yicha), boshqalar uchun
+id'dan hisoblanadi.
+
 ## Keyingi qadamlar
 
 1. **Firebase konsolida Authentication'ni yoqish** — `apiforge-dev` da xizmat hali

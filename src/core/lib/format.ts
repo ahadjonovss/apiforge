@@ -1,21 +1,23 @@
-const DATE_FORMAT = new Intl.DateTimeFormat('uz-UZ', {
-  day: '2-digit',
-  month: 'long',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
+const INTL_LOCALE: Record<string, string> = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-GB' }
 
-export function formatDateTime(value: number | null): string {
-  if (!value) return '—'
-  return DATE_FORMAT.format(new Date(value))
+function intlLocale(locale: string): string {
+  return INTL_LOCALE[locale] ?? 'en-GB'
 }
 
-const INTL_LOCALE: Record<string, string> = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-GB' }
+export function formatDateTime(value: number | null, locale = 'uz'): string {
+  if (!value) return '—'
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value))
+}
 
 export function formatDate(value: number | null, locale: string): string {
   if (!value) return '—'
-  return new Intl.DateTimeFormat(INTL_LOCALE[locale] ?? 'en-GB', {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
