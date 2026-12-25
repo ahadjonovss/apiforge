@@ -10,8 +10,14 @@ import {
 import type { ApiCollection } from '../domain/collection'
 import type { CollectionGateway, CollectionPatch } from '../domain/collection-gateway'
 import type { Folder } from '../domain/folder'
+import {
+  collectionSchema,
+  collectionSettingsSchema,
+  endpointSchema,
+  folderSchema,
+  type CollectionValues,
+} from './schemas'
 import type { ReorderPlan } from './reorder'
-import { collectionSchema, collectionSettingsSchema, endpointSchema, folderSchema } from './schemas'
 import { descendantFolderIds, isDescendant } from './tree'
 
 function assertValid(result: { success: boolean; error?: { issues: { message: string }[] } }) {
@@ -35,18 +41,19 @@ export function createCollectionService(gateway: CollectionGateway) {
 
     create(
       workspaceId: string,
-      name: string,
-      description: string,
+      values: CollectionValues,
       teamId: string | null,
       createdBy = '',
     ): Promise<ApiCollection> {
-      assertValid(collectionSchema.safeParse({ name, description }))
+      assertValid(collectionSchema.safeParse(values))
       return gateway.create({
         workspaceId,
         teamId,
         createdBy,
-        name: name.trim(),
-        description: description.trim(),
+        name: values.name.trim(),
+        description: values.description.trim(),
+        icon: values.icon,
+        color: values.color,
       })
     },
 
@@ -84,6 +91,8 @@ export function createCollectionService(gateway: CollectionGateway) {
             name: patch.name ?? '',
             description: patch.description ?? '',
             baseUrl: patch.baseUrl ?? '',
+            icon: patch.icon ?? 'folder',
+            color: patch.color ?? 'blue',
           }),
         )
       }
@@ -92,6 +101,10 @@ export function createCollectionService(gateway: CollectionGateway) {
 
     remove(workspaceId: string, collectionId: string): Promise<void> {
       return gateway.remove(workspaceId, collectionId)
+    },
+
+    countEndpoints(workspaceId: string, collectionId: string): Promise<number> {
+      return gateway.countEndpoints(workspaceId, collectionId)
     },
 
     listEndpoints(workspaceId: string, collectionId: string): Promise<RequestDef[]> {

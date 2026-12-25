@@ -1,11 +1,14 @@
 import { create } from 'zustand'
 import { DataFailure, type DataErrorDetail } from '@/core/domain/data-error'
 import { teamService, workspaceService } from '../composition'
+import type { TeamValues, WorkspaceValues } from '../application/schemas'
 import type { Team, TeamRole } from '../domain/team'
 import type { Workspace, WorkspaceMember, WorkspaceRole } from '../domain/workspace'
+import type { WorkspaceStats } from '../domain/workspace-gateway'
 
 interface WorkspacesState {
   workspaces: Workspace[]
+  stats: Record<string, WorkspaceStats>
   current: Workspace | null
   members: WorkspaceMember[]
   teams: Team[]
@@ -16,25 +19,24 @@ interface WorkspacesState {
   clearError: () => void
   loadWorkspaces: (userId: string) => Promise<void>
   createWorkspace: (
-    name: string,
-    description: string,
+    values: WorkspaceValues,
     owner: { id: string; email: string; displayName: string | null; photoUrl: string | null },
   ) => Promise<Workspace | null>
   removeWorkspace: (workspaceId: string) => Promise<boolean>
 
   openWorkspace: (workspaceId: string) => Promise<void>
+  updateWorkspace: (workspaceId: string, values: WorkspaceValues) => Promise<boolean>
   ensureWorkspace: (workspaceId: string) => Promise<void>
-  renameWorkspace: (workspaceId: string, name: string, description: string) => Promise<boolean>
   saveDocs: (workspaceId: string, docs: string) => Promise<boolean>
   saveScript: (workspaceId: string, script: string) => Promise<boolean>
 
   addMember: (workspaceId: string, email: string, role: WorkspaceRole) => Promise<boolean>
   removeMember: (workspaceId: string, userId: string) => Promise<boolean>
 
-  createTeam: (workspaceId: string, name: string, description: string) => Promise<boolean>
+  createTeam: (workspaceId: string, values: TeamValues) => Promise<boolean>
+  updateTeam: (workspaceId: string, teamId: string, values: TeamValues) => Promise<boolean>
   removeTeam: (workspaceId: string, teamId: string) => Promise<boolean>
   setTeamMemberRole: (team: Team, userId: string, role: TeamRole | null) => Promise<boolean>
-  renameTeam: (workspaceId: string, teamId: string, name: string, description: string) => Promise<boolean>
   changeMemberRole: (workspaceId: string, userId: string, role: WorkspaceRole) => Promise<boolean>
   inviteToTeam: (
     workspaceId: string,
@@ -75,6 +77,7 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
 
   return {
     workspaces: [],
+    stats: {},
     current: null,
     members: [],
     teams: [],
@@ -87,16 +90,26 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
     loadWorkspaces: async (userId) => {
       set({ loading: true, error: null })
       try {
-        set({ workspaces: await workspaceService.list(userId), loading: false })
+        const workspaces = await workspaceService.list(userId)
+        set({ workspaces, loading: false })
+        const entries = await Promise.all(
+          workspaces.map(async (item) => {
+            const stats = await workspaceService.stats(item.id, userId).catch(() => null)
+            return stats ? ([item.id, stats] as const) : null
+          }),
+        )
+        set({
+          stats: Object.fromEntries(entries.filter((entry) => entry !== null)),
+        })
       } catch (error) {
         set({ loading: false, error: toDetail(error) })
       }
     },
 
-    createWorkspace: async (name, description, owner) => {
+    createWorkspace: async (values, owner) => {
       let created: Workspace | null = null
       await run(async () => {
-        created = await workspaceService.create(name, description, owner)
+        created = await workspaceService.create(values, owner)
         set((state) => ({ workspaces: [created as Workspace, ...state.workspaces] }))
       })
       return created
@@ -130,9 +143,9 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
       }
     },
 
-    renameWorkspace: (workspaceId, name, description) =>
+    updateWorkspace: (workspaceId, values) =>
       run(async () => {
-        await workspaceService.rename(workspaceId, name, description)
+        await workspaceService.update(workspaceId, values)
         await refreshWorkspace(workspaceId)
       }),
 
@@ -164,9 +177,15 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
         await refreshWorkspace(workspaceId)
       }),
 
-    createTeam: (workspaceId, name, description) =>
+    createTeam: (workspaceId, values) =>
       run(async () => {
-        await teamService.create(workspaceId, name, description)
+        await teamService.create(workspaceId, values)
+        set({ teams: await teamService.list(workspaceId) })
+      }),
+
+    updateTeam: (workspaceId, teamId, values) =>
+      run(async () => {
+        await teamService.update(workspaceId, teamId, values)
         set({ teams: await teamService.list(workspaceId) })
       }),
 
@@ -180,12 +199,6 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
       run(async () => {
         await teamService.setMemberRole(team, userId, role)
         set({ teams: await teamService.list(team.workspaceId) })
-      }),
-
-    renameTeam: (workspaceId, teamId, name, description) =>
-      run(async () => {
-        await teamService.rename(workspaceId, teamId, name, description)
-        set({ teams: await teamService.list(workspaceId) })
       }),
 
     inviteToTeam: (workspaceId, team, email, role) =>

@@ -1,3 +1,4 @@
+import type { EntityColor } from '@/core/domain/entity-appearance'
 export type WorkspaceRole = 'owner' | 'admin' | 'member'
 
 export const WORKSPACE_ROLES: WorkspaceRole[] = ['owner', 'admin', 'member']
@@ -6,6 +7,8 @@ export interface Workspace {
   id: string
   name: string
   description: string
+  icon: string
+  color: EntityColor
   docs: string
   script: string
   ownerId: string

@@ -3,11 +3,13 @@ import { AlertTriangle } from 'lucide-react'
 import { useT } from '@/app/providers/i18n-provider'
 import { Button } from './button'
 import { Modal } from './modal'
+import { TextField } from './text-field'
 
 export interface ConfirmRequest {
   title: string
   description?: string
   confirmLabel?: string
+  requireText?: string
   onConfirm: () => void | Promise<unknown>
 }
 
@@ -20,6 +22,7 @@ function ConfirmDialog({
 }) {
   const t = useT()
   const [pending, setPending] = useState(false)
+  const [typed, setTyped] = useState('')
 
   if (!request) return null
 
@@ -35,6 +38,15 @@ function ConfirmDialog({
           </p>
         </div>
 
+        {request.requireText && (
+          <TextField
+            label={t('confirm.typeToConfirm', { name: request.requireText })}
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            autoFocus
+          />
+        )}
+
         <div className="flex justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={onClose}>
             {t('common.cancel')}
@@ -43,6 +55,7 @@ function ConfirmDialog({
             variant="destructive"
             size="sm"
             loading={pending}
+            disabled={!!request.requireText && typed.trim() !== request.requireText}
             onClick={async () => {
               setPending(true)
               try {
@@ -66,6 +79,6 @@ export function useConfirm(): { ask: (request: ConfirmRequest) => void; dialog: 
 
   return {
     ask: setRequest,
-    dialog: <ConfirmDialog request={request} onClose={() => setRequest(null)} />,
+    dialog: <ConfirmDialog key={request?.title ?? 'none'} request={request} onClose={() => setRequest(null)} />,
   }
 }

@@ -1,131 +1,215 @@
-import { useEffect, useState } from 'react'
-import { Check, FileText, Pencil, X } from 'lucide-react'
-import { formatDateTime } from '@/core/lib/format'
-import { Button } from '@/shared/ui/button'
-import { Markdown } from '@/shared/ui/markdown'
-import { MarkdownEditor } from '@/shared/ui/markdown-editor'
-import { useT } from '@/app/providers/i18n-provider'
-import type { Workspace, WorkspaceMember } from '../domain/workspace'
+import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import { BookOpen, FolderOpen, UserIcon, Users, Zap } from 'lucide-react'
+import { UserAvatar } from '@/shared/ui/avatar'
+import { ActionMenu } from '@/shared/ui/action-menu'
+import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
+import { CollectionCard } from './collection-card'
+import { RoleBadge } from './role-badge'
+import { TeamCard } from './team-card'
+import { TeamFormDialog } from './team-form-dialog'
+import { TeamMembersDialog } from './team-members-dialog'
+import { NewCollectionButton } from './new-collection-button'
+import { StatCard } from './workspace-stat-card'
+import { useWorkspaceActions } from './use-workspace-actions'
 import { useWorkspacesStore } from './workspaces-store'
+import type { Team } from '../domain/team'
+import { useT } from '@/app/providers/i18n-provider'
 
-interface Props {
-  workspace: Workspace
-  members: WorkspaceMember[]
-  teamCount: number
-  collectionCount: number
-  canEdit: boolean
+function SectionHeader({
+  title,
+  children,
+}: {
+  title: string
+  children?: React.ReactNode
+}) {
+  return (
+    <div className="flex items-center justify-between">
+      <h2 className="text-base font-semibold">{title}</h2>
+      <div className="flex items-center gap-1">{children}</div>
+    </div>
+  )
 }
 
-export function WorkspaceHome({
-  workspace,
-  members,
-  teamCount,
-  collectionCount,
-  canEdit,
-}: Props) {
+export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
   const t = useT()
-  const pending = useWorkspacesStore((state) => state.pending)
-  const saveDocs = useWorkspacesStore((state) => state.saveDocs)
+  const current = useWorkspacesStore((state) => state.current)
+  const members = useWorkspacesStore((state) => state.members)
+  const teams = useWorkspacesStore((state) => state.teams)
 
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(workspace.docs)
+  const collections = useCollectionsStore((state) => state.collections)
+  const endpointCounts = useCollectionsStore((state) => state.endpointCounts)
+  const actions = useWorkspaceActions(workspaceId)
 
-  useEffect(() => {
-    setDraft(workspace.docs)
-    setEditing(false)
-  }, [workspace.id, workspace.docs])
+  const [teamDialog, setTeamDialog] = useState<{ team?: Team } | null>(null)
+  const [membersOf, setMembersOf] = useState<Team | null>(null)
 
-  const owner = members.find((member) => member.userId === workspace.ownerId)
+  if (!current) return null
 
-  const stats = [
-    { label: t('workspace.statCollections'), value: collectionCount },
-    { label: t('workspace.statTeams'), value: teamCount },
-    { label: t('workspace.statMembers'), value: members.length },
-  ]
+  const endpointTotal = Object.values(endpointCounts).reduce((sum, count) => sum + count, 0)
+  const shownCollections = collections.slice(0, 4)
+  const shownTeams = teams.slice(0, 4)
 
   return (
-    <section className="rounded-lg border border-border bg-card p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold">{t('workspace.docs')}</h2>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
-            {t('workspace.owner')}: {owner?.displayName || owner?.email || '—'} ·{' '}
-            {t('workspace.createdAt')}: {formatDateTime(workspace.createdAt)}
-          </p>
-        </div>
+    <div className="flex flex-col gap-6">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard icon={FolderOpen} color="blue" value={collections.length} label={t('stat.collections')} />
+        <StatCard icon={Users} color="violet" value={teams.length} label={t('stat.teams')} />
+        <StatCard icon={UserIcon} color="emerald" value={members.length} label={t('stat.members')} />
+        <StatCard icon={Zap} color="amber" value={endpointTotal} label={t('stat.endpoints')} />
+      </div>
 
-        {canEdit &&
-          (editing ? (
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setDraft(workspace.docs)
-                  setEditing(false)
-                }}
-              >
-                <X className="size-3.5" />
-                {t('common.cancel')}
-              </Button>
-              <Button
-                size="sm"
-                loading={pending}
-                onClick={async () => {
-                  if (await saveDocs(workspace.id, draft)) setEditing(false)
-                }}
-              >
-                <Check className="size-3.5" />
-                {t('common.save')}
-              </Button>
+    <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
+      <div className="flex min-w-0 flex-col gap-8">
+        <section className="flex flex-col gap-3">
+          <SectionHeader title={t('workspace.collections')}>
+            <Link
+              to="/workspace/$workspaceId/collections"
+              params={{ workspaceId }}
+              className="text-xs text-muted-foreground transition hover:text-foreground"
+            >
+              {t('workspace.allCollections')}
+            </Link>
+          </SectionHeader>
+
+          {collections.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-4 py-8 text-center">
+              <p className="text-xs text-muted-foreground">{t('workspace.noCollections')}</p>
+              {actions.manages && <NewCollectionButton workspaceId={workspaceId} />}
             </div>
           ) : (
-            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-              <Pencil className="size-3.5" />
-              {t('common.edit')}
-            </Button>
-          ))}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {shownCollections.map((item) => (
+                <CollectionCard
+                  key={item.id}
+                  workspaceId={workspaceId}
+                  collection={item}
+                  endpoints={endpointCounts[item.id]}
+                  teamName={teams.find((team) => team.id === item.teamId)?.name ?? null}
+                  canManage={actions.manages}
+                  onDelete={() => actions.deleteCollection(item)}
+                />
+              ))}
+            </div>
+          )}
+
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <SectionHeader title={t('workspace.teams')}>
+            <Link
+              to="/workspace/$workspaceId/teams"
+              params={{ workspaceId }}
+              className="text-xs text-muted-foreground transition hover:text-foreground"
+            >
+              {t('common.viewAllShort')}
+            </Link>
+          </SectionHeader>
+
+          {teams.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
+              {t('workspace.noTeams')}
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {shownTeams.map((team) => (
+                <TeamCard
+                  key={team.id}
+                  team={team}
+                  members={members}
+                  collections={collections}
+                  canManage={actions.manages}
+                  onEdit={() => setTeamDialog({ team })}
+                  onDelete={() => actions.deleteTeam(team)}
+                  onManageMembers={() => setMembersOf(team)}
+                  onShowAccess={() => actions.showAccess({ type: 'team', id: team.id })}
+                />
+              ))}
+            </div>
+          )}
+
+        </section>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-3">
-        {stats.map((stat) => (
-          <div key={stat.label} className="rounded-md border border-border p-3">
-            <p className="text-lg font-semibold">{stat.value}</p>
-            <p className="text-[11px] text-muted-foreground">{stat.label}</p>
+      <aside className="flex flex-col gap-4">
+        <section className="rounded-xl border border-border bg-card">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <h2 className="text-sm font-semibold">
+              {t('workspace.members')}
+              <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                {members.length}
+              </span>
+            </h2>
+            <Link
+              to="/workspace/$workspaceId/members"
+              params={{ workspaceId }}
+              className="text-xs text-muted-foreground transition hover:text-foreground"
+            >
+              {t('common.viewAllShort')}
+            </Link>
           </div>
-        ))}
-      </div>
+          <ul className="divide-y divide-border">
+            {members.slice(0, 5).map((member) => (
+              <li key={member.id} className="flex items-center gap-3 px-4 py-2.5">
+                <UserAvatar
+                  userId={member.userId}
+                  name={member.displayName}
+                  email={member.email}
+                  photoUrl={member.photoUrl}
+                  size="md"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-medium">
+                    {member.displayName || t('profile.noName')}
+                  </p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {t(`role.${member.role}`)}
+                  </p>
+                </div>
+                {member.role === 'owner' || !actions.owner ? (
+                  <RoleBadge role={member.role} />
+                ) : (
+                  <ActionMenu
+                    items={[
+                      {
+                        label: t('workspace.removeMember'),
+                        onSelect: () => actions.removeMember(member),
+                        destructive: true,
+                      },
+                    ]}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <div className="mt-4">
-        {editing ? (
-          <div className="mt-2 flex flex-col gap-2">
-            <MarkdownEditor value={draft} onChange={setDraft} minHeight="260px" />
-            {!draft.trim() && (
-              <button
-                type="button"
-                onClick={() => setDraft(t('workspace.template', { name: workspace.name }))}
-                className="w-fit text-[11px] text-primary hover:underline"
-              >
-                {t('collection.template')}
-              </button>
-            )}
+        <section className="rounded-xl border border-border bg-card p-4">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-7 items-center justify-center rounded-md bg-muted text-muted-foreground">
+              <BookOpen className="size-3.5" />
+            </span>
+            <h2 className="text-sm font-semibold">{t('workspace.about')}</h2>
           </div>
-        ) : workspace.docs.trim() ? (
-          <Markdown source={workspace.docs} />
-        ) : (
-          <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-border p-8 text-center">
-            <FileText className="size-6 text-muted-foreground/40" />
-            <p className="text-xs font-medium">{t('workspace.docsEmpty')}</p>
-            <p className="text-[11px] text-muted-foreground">{t('workspace.docsEmptyHint')}</p>
-            {canEdit && (
-              <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                <Pencil className="size-3.5" />
-                {t('collection.startWriting')}
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
-    </section>
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+            {current.description || t('workspace.aboutEmpty')}
+          </p>
+        </section>
+      </aside>
+
+      <TeamFormDialog
+        workspaceId={workspaceId}
+        team={teamDialog?.team}
+        open={teamDialog !== null}
+        onClose={() => setTeamDialog(null)}
+      />
+      <TeamMembersDialog
+        team={membersOf}
+        canManage={actions.manages}
+        onClose={() => setMembersOf(null)}
+      />
+      {actions.overlays}
+    </div>
+    </div>
   )
 }

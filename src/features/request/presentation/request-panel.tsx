@@ -8,6 +8,7 @@ import { Send, Loader2 } from 'lucide-react'
 import { cn } from '@/core/lib/cn'
 import { carriesBody, HTTP_METHODS, type HttpMethod } from '@/core/domain/http'
 import { KeyValueEditor } from '@/shared/ui/key-value-editor'
+import { METHOD_CLASS } from '@/shared/ui/method-class'
 import { VariableInput } from '@/shared/ui/variable-input'
 import { useTheme } from '@/app/providers/theme-provider'
 import { useTabsStore, type Tab } from '@/features/tabs'
@@ -92,7 +93,10 @@ export function RequestPanel({
           onChange={(event) =>
             patchRequest(tab.id, { method: event.target.value as HttpMethod })
           }
-          className="rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs font-bold outline-none focus:ring-1 focus:ring-ring"
+          className={cn(
+            'rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs font-bold outline-none focus:ring-1 focus:ring-ring',
+            METHOD_CLASS[request.method],
+          )}
         >
           {HTTP_METHODS.map((method) => (
             <option key={method} value={method}>

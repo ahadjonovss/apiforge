@@ -1,242 +1,131 @@
-import { useState } from 'react'
-import {
-  ChevronDown,
-  ChevronRight,
-  Pencil,
-  ShieldCheck,
-  Trash2,
-  UserMinus,
-  UserPlus,
-} from 'lucide-react'
+import { Plus, ShieldCheck } from 'lucide-react'
+import { ActionMenu, type ActionMenuItem } from '@/shared/ui/action-menu'
+import { AvatarStack } from '@/shared/ui/avatar'
+import { EntityTile } from '@/shared/ui/entity-tile'
+import { entityTone } from '@/shared/ui/entity-tone'
 import { cn } from '@/core/lib/cn'
-import { Button } from '@/shared/ui/button'
-import { TextField } from '@/shared/ui/text-field'
-import { useConfirm } from '@/shared/ui/confirm-dialog'
-import { useT } from '@/app/providers/i18n-provider'
-import { TEAM_ROLES, type Team, type TeamRole } from '../domain/team'
+import { grantOf } from '@/features/collections/domain/access'
+import type { ApiCollection } from '@/features/collections/domain/collection'
+import type { Team } from '../domain/team'
 import type { WorkspaceMember } from '../domain/workspace'
-import { useWorkspacesStore } from './workspaces-store'
-import { TeamInviteDialog } from './team-invite-dialog'
-
-interface Props {
-  team: Team
-  members: WorkspaceMember[]
-  canManage: boolean
-  onShowAccess: () => void
-  onShowMemberAccess: (userId: string) => void
-}
+import { useT } from '@/app/providers/i18n-provider'
 
 export function TeamCard({
   team,
   members,
+  collections,
   canManage,
+  banner = false,
+  onEdit,
+  onDelete,
+  onManageMembers,
   onShowAccess,
-  onShowMemberAccess,
-}: Props) {
+}: {
+  team: Team
+  members: WorkspaceMember[]
+  collections: ApiCollection[]
+  canManage: boolean
+  banner?: boolean
+  onEdit: () => void
+  onDelete: () => void
+  onManageMembers: () => void
+  onShowAccess: () => void
+}) {
   const t = useT()
-  const pending = useWorkspacesStore((state) => state.pending)
-  const removeTeam = useWorkspacesStore((state) => state.removeTeam)
-  const renameTeam = useWorkspacesStore((state) => state.renameTeam)
-  const setTeamMemberRole = useWorkspacesStore((state) => state.setTeamMemberRole)
+  const tone = entityTone(team.color)
+  const teamMembers = members.filter((member) => team.members[member.userId])
+  const lead = teamMembers.find((member) => team.members[member.userId] === 'lead')
+  const granted = collections
+    .map((item) => ({ item, grant: grantOf(item, { type: 'team', id: team.id }) }))
+    .filter((entry) => entry.grant !== null)
 
-  const { ask, dialog } = useConfirm()
-  const [open, setOpen] = useState(false)
-  const [inviting, setInviting] = useState(false)
-  const [editing, setEditing] = useState(false)
-  const [name, setName] = useState(team.name)
-  const [description, setDescription] = useState(team.description)
-
-  const inTeam = members.filter((member) => team.members[member.userId])
-
-  const label = (member: WorkspaceMember) => member.displayName || member.email
+  const items: ActionMenuItem[] = [
+    { label: t('access.title'), onSelect: onShowAccess },
+    ...(canManage
+      ? [
+          { label: t('common.edit'), onSelect: onEdit },
+          { label: t('common.delete'), onSelect: onDelete, destructive: true },
+        ]
+      : []),
+  ]
 
   return (
-    <li className="px-4 py-3">
-      <div className="flex items-start justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          className="flex min-w-0 flex-1 items-start gap-2 text-left"
-        >
-          {open ? (
-            <ChevronDown className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-          ) : (
-            <ChevronRight className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-          )}
-          <div className="min-w-0">
-            <p className="truncate text-xs font-medium">{team.name}</p>
-            <p className="truncate text-[11px] text-muted-foreground">
-              {team.description || t('workspaces.noDescription')} ·{' '}
-              {t('team.memberCount', { count: inTeam.length })}
+    <article className="overflow-hidden rounded-xl border border-border bg-card">
+      {banner ? (
+        <div className={cn('flex items-center justify-between px-4 py-3', tone.header)}>
+          <EntityTile icon={team.icon} color={team.color} size="md" className="bg-card/60" />
+          <ActionMenu items={items} />
+        </div>
+      ) : (
+        <div className={cn('h-1', tone.solid)} />
+      )}
+
+      <div className="flex flex-col gap-3 p-4">
+        <div className="flex items-start gap-3">
+          {!banner && <EntityTile icon={team.icon} color={team.color} size="md" />}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{team.name}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {team.description || t('workspaces.noDescription')}
             </p>
           </div>
-        </button>
+          {!banner && <ActionMenu items={items} />}
+        </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        {lead && (
+          <p className="flex items-center gap-1.5 text-xs">
+            <ShieldCheck className={cn('size-3.5', tone.text)} />
+            <span className="truncate font-medium">{lead.displayName || lead.email}</span>
+            <span className="text-muted-foreground">{t('team.role.lead')}</span>
+          </p>
+        )}
+
+        <div className="flex items-center gap-2">
+          {teamMembers.length > 0 && (
+            <AvatarStack
+              people={teamMembers.map((member) => ({
+                id: member.userId,
+                name: member.displayName,
+                email: member.email,
+                photoUrl: member.photoUrl,
+              }))}
+            />
+          )}
+          <span className="text-[11px] text-muted-foreground">
+            {t('team.memberCount', { count: teamMembers.length })}
+          </span>
           <button
             type="button"
-            onClick={onShowAccess}
-            aria-label={t('access.title')}
-            title={t('access.subjectTeamHint')}
-            className="rounded p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground"
+            onClick={onManageMembers}
+            className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-accent hover:text-foreground"
           >
-            <ShieldCheck className="size-3.5" />
+            <Plus className="size-3" />
+            {canManage ? t('common.add') : t('team.manageMembers')}
           </button>
         </div>
 
-        {canManage && (
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(true)
-                setEditing(true)
-              }}
-              aria-label={t('team.edit')}
-              className="rounded p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground"
-            >
-              <Pencil className="size-3.5" />
-            </button>
+        {granted.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              {t('team.collections')}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {granted.map(({ item, grant }) => (
+                <span
+                  key={item.id}
+                  className={cn(
+                    'rounded-full px-2 py-0.5 text-[11px] font-medium',
+                    entityTone(item.color).soft,
+                  )}
+                >
+                  {item.name}
+                  {grant && ` · ${t(`access.role.${grant.role}` as never)}`}
+                </span>
+              ))}
+            </div>
           </div>
         )}
       </div>
-
-      {open && (
-        <div className="mt-3 flex flex-col gap-3 border-l border-border pl-4">
-          {editing && (
-            <div className="flex flex-col gap-2">
-              <TextField label={t('common.name')} value={name} onChange={(e) => setName(e.target.value)} />
-              <TextField
-                label={t('common.description')}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  loading={pending}
-                  onClick={async () => {
-                    if (await renameTeam(team.workspaceId, team.id, name, description)) {
-                      setEditing(false)
-                    }
-                  }}
-                >
-                  {t('common.save')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setName(team.name)
-                    setDescription(team.description)
-                    setEditing(false)
-                  }}
-                >
-                  {t('common.cancel')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="ml-auto hover:text-destructive"
-                  onClick={() =>
-                    ask({
-                      title: t('confirm.deleteTeam', { name: team.name }),
-                      description: t('confirm.deleteTeamHint'),
-                      onConfirm: () => removeTeam(team.workspaceId, team.id),
-                    })
-                  }
-                >
-                  <Trash2 className="size-3.5" />
-                  {t('team.delete')}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {inTeam.length === 0 ? (
-            <p className="text-[11px] text-muted-foreground">{t('team.noMembers')}</p>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {inTeam.map((member) => (
-                <li key={member.userId} className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onShowMemberAccess(member.userId)}
-                    title={t('access.subjectUserHint')}
-                    className="min-w-0 flex-1 truncate text-left text-xs hover:underline"
-                  >
-                    {label(member)}
-                  </button>
-
-                  {canManage ? (
-                    <select
-                      value={team.members[member.userId]}
-                      onChange={(event) =>
-                        void setTeamMemberRole(team, member.userId, event.target.value as TeamRole)
-                      }
-                      className="rounded border border-border bg-card px-1.5 py-0.5 text-[11px] outline-none focus:ring-1 focus:ring-ring"
-                    >
-                      {TEAM_ROLES.map((role) => (
-                        <option key={role} value={role}>
-                          {t(`team.role.${role}` as never)}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <span
-                      className={cn(
-                        'rounded-full border px-2 py-0.5 text-[10px]',
-                        team.members[member.userId] === 'lead'
-                          ? 'border-primary/60 text-primary'
-                          : 'border-border text-muted-foreground',
-                      )}
-                    >
-                      {t(`team.role.${team.members[member.userId]}` as never)}
-                    </span>
-                  )}
-
-                  {canManage && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        ask({
-                          title: t('confirm.removeFromTeam', { name: label(member) }),
-                          description: t('confirm.removeFromTeamHint'),
-                          confirmLabel: t('workspace.removeMember'),
-                          onConfirm: () => setTeamMemberRole(team, member.userId, null),
-                        })
-                      }
-                      aria-label={t('workspace.removeMember')}
-                      className="rounded p-1 text-muted-foreground transition hover:bg-accent hover:text-destructive"
-                    >
-                      <UserMinus className="size-3.5" />
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {canManage && (
-            <div>
-              <Button size="sm" variant="ghost" onClick={() => setInviting(true)}>
-                <UserPlus className="size-3.5" />
-                {t('team.addPerson')}
-              </Button>
-            </div>
-          )}
-
-        </div>
-      )}
-
-      <TeamInviteDialog
-        workspaceId={team.workspaceId}
-        team={team}
-        members={members}
-        open={inviting}
-        onClose={() => setInviting(false)}
-      />
-      {dialog}
-    </li>
+    </article>
   )
 }

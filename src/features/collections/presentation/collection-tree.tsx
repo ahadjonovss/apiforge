@@ -4,8 +4,6 @@ import {
   ChevronRight,
   Copy,
   FilePlus2,
-  Folder,
-  FolderOpen,
   FolderPlus,
   Link2,
   Pencil,
@@ -14,10 +12,12 @@ import {
 } from 'lucide-react'
 import type { DragEvent } from 'react'
 import { cn } from '@/core/lib/cn'
+import { hashedAvatarColor } from '@/core/lib/avatar-color'
+import { EntityTile } from '@/shared/ui/entity-tile'
 import { MethodBadge } from '@/shared/ui/method-badge'
 import type { RequestDef } from '@/features/request/domain/request'
 import type { DropPosition, NodeRef } from '../application/reorder'
-import type { TreeNode } from '../application/tree'
+import { countEndpoints, type TreeNode } from '../application/tree'
 import type { Folder as FolderModel } from '../domain/folder'
 import { MenuTrigger, RowMenu, type MenuItem } from './row-menu'
 import { useRowMenu } from './use-row-menu'
@@ -28,6 +28,7 @@ export interface TreeHandlers {
   activeId: string | null
   expanded: Set<string>
   highlightId: string | null
+  forceOpen: boolean
   drag: TreeDrag
   onToggle: (folderId: string) => void
   onOpenEndpoint: (endpoint: RequestDef) => void
@@ -101,7 +102,7 @@ function FolderRow({
   handlers: TreeHandlers
 }) {
   const t = useT()
-  const open = handlers.expanded.has(node.folder.id)
+  const open = handlers.forceOpen || handlers.expanded.has(node.folder.id)
   const menu = useRowMenu()
   const dnd = dragProps({ kind: 'folder', id: node.folder.id }, handlers.drag, true)
 
@@ -163,18 +164,28 @@ function FolderRow({
           ) : (
             <ChevronRight className="size-3 shrink-0 text-muted-foreground" />
           )}
-          {open ? (
-            <FolderOpen className="size-3.5 shrink-0 text-muted-foreground" />
-          ) : (
-            <Folder className="size-3.5 shrink-0 text-muted-foreground" />
-          )}
-          <span className="truncate text-xs">{node.folder.name}</span>
+          <EntityTile
+            icon="folder"
+            color={hashedAvatarColor(node.folder.id)}
+            size="sm"
+            className="size-5 rounded"
+          />
+          <span className="truncate text-xs font-medium">{node.folder.name}</span>
         </button>
+
+        <span
+          className={cn(
+            'shrink-0 pr-1 text-[11px] text-muted-foreground group-hover:hidden',
+            menu.at && 'hidden',
+          )}
+        >
+          {countEndpoints(node)}
+        </span>
 
         <div
           className={cn(
-            'flex shrink-0 items-center transition group-hover:opacity-100',
-            menu.at ? 'opacity-100' : 'opacity-0',
+            'shrink-0 items-center group-hover:flex',
+            menu.at ? 'flex' : 'hidden',
           )}
         >
           <MenuTrigger label={t('tree.actions')} onOpen={menu.openAtTrigger} />

@@ -4,6 +4,7 @@ import { newId } from '@/core/lib/id'
 import type { RequestDef } from '@/features/request/domain/request'
 import { isEmptyPlan, planReorder, type DropPosition, type NodeRef } from '../application/reorder'
 import { collectionService } from '../composition'
+import type { CollectionValues } from '../application/schemas'
 import { grantKey, type AccessSubject, type CollectionRole } from '../domain/access'
 import type { ApiCollection } from '../domain/collection'
 import type { CollectionPatch } from '../domain/collection-gateway'
@@ -11,6 +12,7 @@ import type { Folder } from '../domain/folder'
 
 interface CollectionsState {
   collections: ApiCollection[]
+  endpointCounts: Record<string, number>
   current: ApiCollection | null
   endpoints: RequestDef[]
   folders: Folder[]
@@ -30,8 +32,7 @@ interface CollectionsState {
   loadCollections: (workspaceId: string) => Promise<void>
   createCollection: (
     workspaceId: string,
-    name: string,
-    description: string,
+    values: CollectionValues,
     teamId: string | null,
     createdBy?: string,
   ) => Promise<ApiCollection | null>
@@ -124,6 +125,7 @@ export const useCollectionsStore = create<CollectionsState>((set, get) => {
 
   return {
     collections: [],
+    endpointCounts: {},
     current: null,
     endpoints: [],
     folders: [],
@@ -190,22 +192,24 @@ export const useCollectionsStore = create<CollectionsState>((set, get) => {
     loadCollections: async (workspaceId) => {
       set({ loading: true, error: null })
       try {
-        set({ collections: await collectionService.list(workspaceId), loading: false })
+        const collections = await collectionService.list(workspaceId)
+        set({ collections, loading: false })
+        const counts = await Promise.all(
+          collections.map(async (item) => [
+            item.id,
+            await collectionService.countEndpoints(workspaceId, item.id).catch(() => 0),
+          ] as const),
+        )
+        set({ endpointCounts: Object.fromEntries(counts) })
       } catch (error) {
         set({ loading: false, error: toDetail(error) })
       }
     },
 
-    createCollection: async (workspaceId, name, description, teamId, createdBy = '') => {
+    createCollection: async (workspaceId, values, teamId, createdBy = '') => {
       let created: ApiCollection | null = null
       await run(async () => {
-        created = await collectionService.create(
-          workspaceId,
-          name,
-          description,
-          teamId,
-          createdBy,
-        )
+        created = await collectionService.create(workspaceId, values, teamId, createdBy)
         set((state) => ({ collections: [...state.collections, created as ApiCollection] }))
       })
       return created

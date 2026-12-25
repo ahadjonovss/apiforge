@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Check, FileText, Pencil, Settings, X } from 'lucide-react'
-import { formatDateTime } from '@/core/lib/format'
+import { Check, Clock, FileText, FolderOpen, Globe, KeyRound, Pencil, Settings, X, Zap } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { cn } from '@/core/lib/cn'
+import { formatDate } from '@/core/lib/format'
+import { EntityTile } from '@/shared/ui/entity-tile'
+import { entityTone } from '@/shared/ui/entity-tone'
 import { Button } from '@/shared/ui/button'
 import { Markdown } from '@/shared/ui/markdown'
 import { MarkdownEditor } from '@/shared/ui/markdown-editor'
@@ -54,17 +58,39 @@ export function CollectionHome({
   }
 
   return (
-    <div className="h-full overflow-auto">
-      <div className="mx-auto flex max-w-3xl flex-col gap-5 p-8">
+    <div className="h-full overflow-auto [scrollbar-gutter:stable]">
+      <div className="mx-auto flex max-w-4xl flex-col gap-5 p-8">
         <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold">{collection.name}</h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {collection.description || t('workspaces.noDescription')}
-            </p>
+          <div className="flex min-w-0 items-center gap-4">
+            <EntityTile icon={collection.icon} color={collection.color} size="xl" />
+            <div className="min-w-0">
+              <h1 className="truncate text-2xl font-semibold tracking-tight">{collection.name}</h1>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {collection.description || t('workspaces.noDescription')}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono',
+                    entityTone(collection.color).soft,
+                  )}
+                >
+                  <Globe className="size-3" />
+                  {collection.baseUrl || t('collection.baseUrlUnset')}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1">
+                  <KeyRound className="size-3 text-muted-foreground" />
+                  Auth: {collection.auth.mode}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1">
+                  <Clock className="size-3 text-muted-foreground" />
+                  {t('collection.updatedAt')} {formatDate(collection.updatedAt)}
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-2">
             {editing ? (
               <>
                 <Button
@@ -85,7 +111,7 @@ export function CollectionHome({
               </>
             ) : (
               <>
-                <Button size="sm" variant="ghost" onClick={onOpenSettings}>
+                <Button size="sm" variant="outline" onClick={onOpenSettings}>
                   <Settings className="size-3.5" />
                   {t('collection.settings')}
                 </Button>
@@ -99,36 +125,38 @@ export function CollectionHome({
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            { label: t('collection.statEndpoints'), value: endpoints.length },
-            { label: t('collection.statFolders'), value: folders.length },
-            { label: t('collection.statVariables'), value: collection.variables.length },
-            { label: t('collection.statHeaders'), value: collection.headers.length },
-          ].map((stat) => (
-            <div key={stat.label} className="rounded-lg border border-border bg-card p-3">
-              <p className="text-lg font-semibold">{stat.value}</p>
-              <p className="text-[11px] text-muted-foreground">{stat.label}</p>
+          {(
+            [
+              { icon: Zap, color: 'amber', label: t('stat.requests'), value: endpoints.length },
+              { icon: FolderOpen, color: 'violet', label: t('collection.statFolders'), value: folders.length },
+              { icon: Globe, color: 'blue', label: t('collection.statVariables'), value: collection.variables.length },
+              { icon: KeyRound, color: 'emerald', label: t('collection.statHeaders'), value: collection.headers.length },
+            ] satisfies { icon: LucideIcon; color: string; label: string; value: number }[]
+          ).map((stat) => (
+            <div
+              key={stat.label}
+              className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3"
+            >
+              <span
+                className={cn(
+                  'flex size-9 items-center justify-center rounded-lg',
+                  entityTone(stat.color).soft,
+                )}
+              >
+                <stat.icon className="size-4" />
+              </span>
+              <div>
+                <p className="text-xl font-semibold leading-none">{stat.value}</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">{stat.label}</p>
+              </div>
             </div>
           ))}
         </div>
 
-        <div className="flex flex-wrap gap-4 border-y border-border py-2 text-[11px] text-muted-foreground">
-          <span>
-            {t('collection.baseUrl')}:{' '}
-            <span className="font-mono text-foreground">
-              {collection.baseUrl || t('collection.baseUrlUnset')}
-            </span>
-          </span>
-          <span>
-            Auth: <span className="font-mono text-foreground">{collection.auth.mode}</span>
-          </span>
-          <span>{t('collection.updatedAt')}: {formatDateTime(collection.updatedAt)}</span>
-        </div>
-
-        <CollectionAccessPanel workspaceId={workspaceId} collection={collection} />
-
         <DataErrorNote error={error} />
 
+        <div className="grid items-start gap-5 lg:grid-cols-[1fr_340px]">
+          <div className="min-w-0">
         {editing ? (
           <div className="flex flex-col gap-2">
             <MarkdownEditor value={draft} onChange={setDraft} minHeight="340px" />
@@ -143,7 +171,9 @@ export function CollectionHome({
             )}
           </div>
         ) : collection.docs.trim() ? (
-          <Markdown source={collection.docs} />
+          <section className="rounded-xl border border-border bg-card p-5">
+            <Markdown source={collection.docs} />
+          </section>
         ) : (
           <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-10 text-center">
             <FileText className="size-7 text-muted-foreground/40" />
@@ -159,6 +189,9 @@ export function CollectionHome({
             </Button>
           </div>
         )}
+          </div>
+          <CollectionAccessPanel workspaceId={workspaceId} collection={collection} />
+        </div>
       </div>
     </div>
   )

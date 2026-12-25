@@ -1,4 +1,10 @@
 import { z } from 'zod'
+import { ENTITY_COLORS } from '@/core/domain/entity-appearance'
+
+const appearance = {
+  icon: z.string().trim().min(1).max(40),
+  color: z.enum(ENTITY_COLORS),
+}
 
 export const workspaceSchema = z.object({
   name: z
@@ -7,6 +13,7 @@ export const workspaceSchema = z.object({
     .min(2, 'validation.titleMin')
     .max(60, 'validation.titleMax'),
   description: z.string().trim().max(200, 'validation.descMax'),
+  ...appearance,
 })
 
 export const teamSchema = z.object({
@@ -16,6 +23,7 @@ export const teamSchema = z.object({
     .min(2, 'validation.titleMin')
     .max(60, 'validation.titleMax'),
   description: z.string().trim().max(200, 'validation.descMax'),
+  ...appearance,
 })
 
 export const memberSchema = z.object({

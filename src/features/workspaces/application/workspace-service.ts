@@ -1,8 +1,8 @@
 import { DataFailure } from '@/core/domain/data-error'
 import type { UserLookup } from '../domain/user-lookup'
-import type { WorkspaceGateway } from '../domain/workspace-gateway'
+import type { WorkspaceGateway, WorkspaceStats } from '../domain/workspace-gateway'
 import type { Workspace, WorkspaceMember, WorkspaceRole } from '../domain/workspace'
-import { memberSchema, workspaceSchema } from './schemas'
+import { memberSchema, workspaceSchema, type WorkspaceValues } from './schemas'
 
 function assertValid(result: { success: boolean; error?: { issues: { message: string }[] } }) {
   if (!result.success) {
@@ -26,18 +26,33 @@ export function createWorkspaceService(gateway: WorkspaceGateway, users: UserLoo
       return gateway.listForUser(userId)
     },
 
+    stats(workspaceId: string, userId: string): Promise<WorkspaceStats> {
+      return gateway.stats(workspaceId, userId)
+    },
+
     get(workspaceId: string): Promise<Workspace | null> {
       return gateway.get(workspaceId)
     },
 
-    create(name: string, description: string, owner: WorkspaceOwner): Promise<Workspace> {
-      assertValid(workspaceSchema.safeParse({ name, description }))
-      return gateway.create({ name: name.trim(), description: description.trim(), owner })
+    create(values: WorkspaceValues, owner: WorkspaceOwner): Promise<Workspace> {
+      assertValid(workspaceSchema.safeParse(values))
+      return gateway.create({
+        name: values.name.trim(),
+        description: values.description.trim(),
+        icon: values.icon,
+        color: values.color,
+        owner,
+      })
     },
 
-    rename(workspaceId: string, name: string, description: string): Promise<void> {
-      assertValid(workspaceSchema.safeParse({ name, description }))
-      return gateway.rename(workspaceId, name.trim(), description.trim())
+    update(workspaceId: string, values: WorkspaceValues): Promise<void> {
+      assertValid(workspaceSchema.safeParse(values))
+      return gateway.update(workspaceId, {
+        name: values.name.trim(),
+        description: values.description.trim(),
+        icon: values.icon,
+        color: values.color,
+      })
     },
 
     saveDocs(workspaceId: string, docs: string): Promise<void> {

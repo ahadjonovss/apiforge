@@ -6,6 +6,7 @@ import { ArrowLeft, Loader2, Save, Trash2 } from 'lucide-react'
 import type { KeyValue } from '@/core/domain/http'
 import { Button } from '@/shared/ui/button'
 import { TextField } from '@/shared/ui/text-field'
+import { IconColorPicker } from '@/shared/ui/icon-color-picker'
 import { KeyValueEditor } from '@/shared/ui/key-value-editor'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import { useConfirm } from '@/shared/ui/confirm-dialog'
@@ -98,6 +99,8 @@ function SettingsForm({
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<CollectionSettingsValues>({
     resolver: zodResolver(collectionSettingsSchema),
@@ -105,6 +108,8 @@ function SettingsForm({
       name: collection.name,
       description: collection.description,
       baseUrl: collection.baseUrl,
+      icon: collection.icon,
+      color: collection.color,
     },
   })
 
@@ -113,6 +118,8 @@ function SettingsForm({
       name: values.name,
       description: values.description,
       baseUrl: values.baseUrl,
+      icon: values.icon,
+      color: values.color,
       headers: headers.filter((row) => row.key.trim() !== ''),
       auth,
       variables: variables
@@ -131,6 +138,15 @@ function SettingsForm({
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <Section title={t('collection.settingsBasics')} description={t('collection.settingsHint')}>
+        <IconColorPicker
+          value={{ icon: watch('icon'), color: watch('color') }}
+          onChange={(next) => {
+            setValue('icon', next.icon, { shouldDirty: true })
+            setValue('color', next.color, { shouldDirty: true })
+          }}
+          name={watch('name')}
+          description={watch('description')}
+        />
         <TextField
           label={t('common.name')}
           error={t(errors.name?.message as never)}

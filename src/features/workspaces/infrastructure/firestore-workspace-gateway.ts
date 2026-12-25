@@ -4,6 +4,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
   getDocs,
   orderBy,
@@ -11,10 +12,13 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
+  type CollectionReference,
   type DocumentData,
 } from 'firebase/firestore'
 import { db } from '@/core/config/firebase'
 import { toDataFailure } from '@/core/domain/data-error'
+import { WORKSPACE_APPEARANCE, readAppearance } from '@/core/domain/entity-appearance'
 import { newId } from '@/core/lib/id'
 import type {
   AddMemberInput,
@@ -31,6 +35,7 @@ function toWorkspace(id: string, data: DocumentData): Workspace {
     id,
     name: data.name ?? '',
     description: data.description ?? '',
+    ...readAppearance(data, WORKSPACE_APPEARANCE),
     docs: data.docs ?? '',
     script: data.script ?? '',
     ownerId: data.ownerId ?? '',
@@ -52,7 +57,35 @@ function toMember(id: string, data: DocumentData): WorkspaceMember {
   }
 }
 
+const BATCH_SIZE = 400
+
+async function deleteAll(ref: CollectionReference): Promise<void> {
+  const snapshot = await getDocs(ref)
+  for (let index = 0; index < snapshot.docs.length; index += BATCH_SIZE) {
+    const batch = writeBatch(db)
+    for (const entry of snapshot.docs.slice(index, index + BATCH_SIZE)) batch.delete(entry.ref)
+    await batch.commit()
+  }
+}
+
 export const firestoreWorkspaceGateway: WorkspaceGateway = {
+  async stats(workspaceId, userId) {
+    try {
+      const [collections, teams, member] = await Promise.all([
+        getCountFromServer(collection(db, WORKSPACES, workspaceId, 'collections')),
+        getCountFromServer(collection(db, WORKSPACES, workspaceId, 'teams')),
+        getDoc(doc(db, WORKSPACES, workspaceId, MEMBERS, userId)),
+      ])
+      return {
+        collections: collections.data().count,
+        teams: teams.data().count,
+        role: member.exists() ? (member.data().role ?? 'member') : null,
+      }
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
   async listForUser(userId) {
     try {
       const snapshot = await getDocs(
@@ -77,7 +110,7 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
     }
   },
 
-  async create({ name, description, owner }: CreateWorkspaceInput) {
+  async create({ name, description, icon, color, owner }: CreateWorkspaceInput) {
     try {
       const id = newId()
       const now = Date.now()
@@ -85,6 +118,8 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
         id,
         name,
         description,
+        icon,
+        color,
         docs: '',
         script: '',
         ownerId: owner.id,
@@ -96,6 +131,8 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
       await setDoc(doc(db, WORKSPACES, id), {
         name: workspace.name,
         description: workspace.description,
+        icon,
+        color,
         docs: workspace.docs,
         script: workspace.script,
         ownerId: workspace.ownerId,
@@ -119,11 +156,10 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
     }
   },
 
-  async rename(workspaceId, name, description) {
+  async update(workspaceId, patch) {
     try {
       await updateDoc(doc(db, WORKSPACES, workspaceId), {
-        name,
-        description,
+        ...patch,
         updatedAt: Date.now(),
       })
     } catch (error) {
@@ -133,7 +169,20 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
 
   async remove(workspaceId) {
     try {
-      await deleteDoc(doc(db, WORKSPACES, workspaceId))
+      const root = doc(db, WORKSPACES, workspaceId)
+      const collections = await getDocs(collection(root, 'collections'))
+
+      await deleteAll(collection(root, MEMBERS))
+      await deleteAll(collection(root, 'environments'))
+      await deleteAll(collection(root, 'teams'))
+
+      for (const entry of collections.docs) {
+        await deleteAll(collection(entry.ref, 'endpoints'))
+        await deleteAll(collection(entry.ref, 'folders'))
+      }
+
+      await deleteAll(collection(root, 'collections'))
+      await deleteDoc(root)
     } catch (error) {
       throw toDataFailure(error)
     }

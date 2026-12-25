@@ -1,9 +1,12 @@
+import type { EntityColor } from '@/core/domain/entity-appearance'
 import type { Team, TeamRole } from './team'
 import type { Workspace, WorkspaceMember, WorkspaceRole } from './workspace'
 
 export interface CreateWorkspaceInput {
   name: string
   description: string
+  icon: string
+  color: EntityColor
   owner: { id: string; email: string; displayName: string | null; photoUrl: string | null }
 }
 
@@ -13,11 +16,27 @@ export interface AddMemberInput {
   role: WorkspaceRole
 }
 
+export interface WorkspacePatch {
+  name: string
+  description: string
+  icon: string
+  color: EntityColor
+}
+
+export interface TeamPatch extends WorkspacePatch {}
+
+export interface WorkspaceStats {
+  collections: number
+  teams: number
+  role: WorkspaceRole | null
+}
+
 export interface WorkspaceGateway {
+  stats(workspaceId: string, userId: string): Promise<WorkspaceStats>
   listForUser(userId: string): Promise<Workspace[]>
   get(workspaceId: string): Promise<Workspace | null>
   create(input: CreateWorkspaceInput): Promise<Workspace>
-  rename(workspaceId: string, name: string, description: string): Promise<void>
+  update(workspaceId: string, patch: WorkspacePatch): Promise<void>
   saveDocs(workspaceId: string, docs: string): Promise<void>
   saveScript(workspaceId: string, script: string): Promise<void>
   remove(workspaceId: string): Promise<void>
@@ -31,12 +50,14 @@ export interface CreateTeamInput {
   workspaceId: string
   name: string
   description: string
+  icon: string
+  color: EntityColor
 }
 
 export interface TeamGateway {
   list(workspaceId: string): Promise<Team[]>
   create(input: CreateTeamInput): Promise<Team>
-  rename(workspaceId: string, teamId: string, name: string, description: string): Promise<void>
+  update(workspaceId: string, teamId: string, patch: TeamPatch): Promise<void>
   remove(workspaceId: string, teamId: string): Promise<void>
   setMembers(
     workspaceId: string,

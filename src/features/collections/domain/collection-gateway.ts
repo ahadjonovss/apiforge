@@ -1,3 +1,4 @@
+import type { EntityColor } from '@/core/domain/entity-appearance'
 import type { RequestDef } from '@/features/request/domain/request'
 import type { AccessGrant } from './access'
 import type { ApiCollection } from './collection'
@@ -8,13 +9,15 @@ export interface CreateCollectionInput {
   teamId: string | null
   name: string
   description: string
+  icon: string
+  color: EntityColor
   createdBy?: string
 }
 
 export type CollectionPatch = Partial<
   Pick<
     ApiCollection,
-    'name' | 'description' | 'docs' | 'baseUrl' | 'headers' | 'auth' | 'variables' | 'teamId'
+    'name' | 'description' | 'icon' | 'color' | 'docs' | 'baseUrl' | 'headers' | 'auth' | 'variables' | 'teamId'
   >
 >
 
@@ -36,6 +39,7 @@ export interface CollectionGateway {
     grant: AccessGrant | null,
   ): Promise<void>
 
+  countEndpoints(workspaceId: string, collectionId: string): Promise<number>
   listEndpoints(workspaceId: string, collectionId: string): Promise<RequestDef[]>
   saveEndpoint(workspaceId: string, collectionId: string, endpoint: RequestDef): Promise<void>
   removeEndpoint(workspaceId: string, collectionId: string, endpointId: string): Promise<void>

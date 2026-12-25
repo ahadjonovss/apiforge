@@ -1,3 +1,4 @@
+import type { EntityColor } from '@/core/domain/entity-appearance'
 export type TeamRole = 'lead' | 'member'
 
 export const TEAM_ROLES: TeamRole[] = ['lead', 'member']
@@ -7,6 +8,8 @@ export interface Team {
   workspaceId: string
   name: string
   description: string
+  icon: string
+  color: EntityColor
   members: Record<string, TeamRole>
   createdAt: number
   updatedAt: number

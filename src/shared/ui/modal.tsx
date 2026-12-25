@@ -7,13 +7,14 @@ interface Props {
   open: boolean
   title: string
   description?: string
-  size?: 'md' | 'lg'
+  size?: 'md' | 'form' | 'lg'
   onClose: () => void
   children: ReactNode
 }
 
 const SIZE = {
   md: 'max-w-md',
+  form: 'max-w-xl',
   lg: 'max-w-3xl',
 } as const
 
