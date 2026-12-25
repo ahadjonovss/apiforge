@@ -597,4 +597,12 @@ export const en: typeof uz = {
   'workspace.deleteOwnerOnly': "Only the owner can delete the workspace.",
   'workspace.noAccess': "Settings are available to the owner and admins only",
   'confirm.typeToConfirm': "Type “{name}” to confirm",
+
+  'workspace.emptyCollection': "Empty collection",
+  'workspace.emptyCollectionHint': "Start from scratch",
+  'workspace.importPostman': "Import from Postman",
+  'workspace.importPostmanHint': "From a Collection v2.1 file",
+  'workspace.allCollections': "All collections",
+
+  'workspace.newCollectionButton': "New collection",
 }

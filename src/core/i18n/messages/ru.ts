@@ -597,4 +597,12 @@ export const ru: typeof uz = {
   'workspace.deleteOwnerOnly': "Удалить пространство может только владелец.",
   'workspace.noAccess': "Настройки доступны только владельцу и администраторам",
   'confirm.typeToConfirm': "Для подтверждения введите «{name}»",
+
+  'workspace.emptyCollection': "Пустая коллекция",
+  'workspace.emptyCollectionHint': "Создать с нуля",
+  'workspace.importPostman': "Импорт из Postman",
+  'workspace.importPostmanHint': "Из файла Collection v2.1",
+  'workspace.allCollections': "Все коллекции",
+
+  'workspace.newCollectionButton': "Новая коллекция",
 }

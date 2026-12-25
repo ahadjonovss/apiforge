@@ -1,11 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Plus, Search } from 'lucide-react'
-import { ActionMenu } from '@/shared/ui/action-menu'
-import { Button } from '@/shared/ui/button'
+import { Search } from 'lucide-react'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
-import { ImportDialog } from '@/features/import/presentation/import-dialog'
 import { CollectionCard } from './collection-card'
-import { CollectionFormDialog } from './collection-form-dialog'
+import { NewCollectionButton } from './new-collection-button'
 import { useWorkspaceActions } from './use-workspace-actions'
 import { useWorkspacesStore } from './workspaces-store'
 import { useT } from '@/app/providers/i18n-provider'
@@ -15,12 +12,9 @@ export function CollectionsTab({ workspaceId }: { workspaceId: string }) {
   const teams = useWorkspacesStore((state) => state.teams)
   const collections = useCollectionsStore((state) => state.collections)
   const endpointCounts = useCollectionsStore((state) => state.endpointCounts)
-  const loadCollections = useCollectionsStore((state) => state.loadCollections)
   const actions = useWorkspaceActions(workspaceId)
 
   const [search, setSearch] = useState('')
-  const [adding, setAdding] = useState(false)
-  const [importing, setImporting] = useState(false)
 
   const visible = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -42,23 +36,14 @@ export function CollectionsTab({ workspaceId }: { workspaceId: string }) {
             className="w-64 rounded-md border border-border bg-card py-1.5 pl-8 pr-3 text-xs outline-none focus:ring-1 focus:ring-ring"
           />
         </label>
-        {actions.manages && (
-          <div className="flex items-center gap-1">
-            <Button size="sm" onClick={() => setAdding(true)}>
-              <Plus className="size-3.5" />
-              {t('workspace.newCollection')}
-            </Button>
-            <ActionMenu
-              items={[{ label: t('workspace.fromPostman'), onSelect: () => setImporting(true) }]}
-            />
-          </div>
-        )}
+        {actions.manages && <NewCollectionButton workspaceId={workspaceId} />}
       </div>
 
       {collections.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-xs text-muted-foreground">
-          {t('workspace.noCollections')}
-        </p>
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-4 py-10 text-center">
+          <p className="text-xs text-muted-foreground">{t('workspace.noCollections')}</p>
+          {actions.manages && <NewCollectionButton workspaceId={workspaceId} />}
+        </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((item) => (
@@ -75,15 +60,7 @@ export function CollectionsTab({ workspaceId }: { workspaceId: string }) {
         </div>
       )}
 
-      <CollectionFormDialog workspaceId={workspaceId} open={adding} onClose={() => setAdding(false)} />
       {actions.overlays}
-      <ImportDialog
-        workspaceId={workspaceId}
-        teams={teams}
-        open={importing}
-        onClose={() => setImporting(false)}
-        onImported={() => void loadCollections(workspaceId)}
-      />
     </div>
   )
 }

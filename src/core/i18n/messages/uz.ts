@@ -598,6 +598,14 @@ export const uz = {
   'workspace.deleteOwnerOnly': "Maydonni faqat ega o'chira oladi.",
   'workspace.noAccess': "Sozlamalarni faqat ega va adminlar o'zgartira oladi",
   'confirm.typeToConfirm': "Tasdiqlash uchun «{name}» deb yozing",
+
+  'workspace.emptyCollection': "Bo'sh to'plam",
+  'workspace.emptyCollectionHint': "Noldan yaratish",
+  'workspace.importPostman': "Postman'dan import",
+  'workspace.importPostmanHint': "Collection v2.1 faylidan",
+  'workspace.allCollections': "Barcha to'plamlar",
+
+  'workspace.newCollectionButton': "Yangi to'plam",
 }
 
 export type MessageKey = keyof typeof uz

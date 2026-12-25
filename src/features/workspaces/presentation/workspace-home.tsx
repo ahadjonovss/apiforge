@@ -9,6 +9,7 @@ import { RoleBadge } from './role-badge'
 import { TeamCard } from './team-card'
 import { TeamFormDialog } from './team-form-dialog'
 import { TeamMembersDialog } from './team-members-dialog'
+import { NewCollectionButton } from './new-collection-button'
 import { StatCard } from './workspace-stat-card'
 import { useWorkspaceActions } from './use-workspace-actions'
 import { useWorkspacesStore } from './workspaces-store'
@@ -67,14 +68,15 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
               params={{ workspaceId }}
               className="text-xs text-muted-foreground transition hover:text-foreground"
             >
-              {t('common.viewAllShort')}
+              {t('workspace.allCollections')}
             </Link>
           </SectionHeader>
 
           {collections.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
-              {t('workspace.noCollections')}
-            </p>
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-4 py-8 text-center">
+              <p className="text-xs text-muted-foreground">{t('workspace.noCollections')}</p>
+              {actions.manages && <NewCollectionButton workspaceId={workspaceId} />}
+            </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {shownCollections.map((item) => (
