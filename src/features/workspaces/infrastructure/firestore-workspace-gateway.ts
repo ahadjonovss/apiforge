@@ -12,6 +12,8 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
+  type CollectionReference,
   type DocumentData,
 } from 'firebase/firestore'
 import { db } from '@/core/config/firebase'
@@ -51,6 +53,17 @@ function toMember(id: string, data: DocumentData): WorkspaceMember {
     photoUrl: data.photoUrl ?? null,
     role: data.role ?? 'member',
     joinedAt: data.joinedAt ?? 0,
+  }
+}
+
+const BATCH_SIZE = 400
+
+async function deleteAll(ref: CollectionReference): Promise<void> {
+  const snapshot = await getDocs(ref)
+  for (let index = 0; index < snapshot.docs.length; index += BATCH_SIZE) {
+    const batch = writeBatch(db)
+    for (const entry of snapshot.docs.slice(index, index + BATCH_SIZE)) batch.delete(entry.ref)
+    await batch.commit()
   }
 }
 
@@ -153,7 +166,20 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
 
   async remove(workspaceId) {
     try {
-      await deleteDoc(doc(db, WORKSPACES, workspaceId))
+      const root = doc(db, WORKSPACES, workspaceId)
+      const collections = await getDocs(collection(root, 'collections'))
+
+      await deleteAll(collection(root, MEMBERS))
+      await deleteAll(collection(root, 'environments'))
+      await deleteAll(collection(root, 'teams'))
+
+      for (const entry of collections.docs) {
+        await deleteAll(collection(entry.ref, 'endpoints'))
+        await deleteAll(collection(entry.ref, 'folders'))
+      }
+
+      await deleteAll(collection(root, 'collections'))
+      await deleteDoc(root)
     } catch (error) {
       throw toDataFailure(error)
     }

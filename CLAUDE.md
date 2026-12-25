@@ -512,6 +512,8 @@ dagi reestrda; noma'lum kalit `folder` ga tushadi.
 Ish maydoni sahifasi `workspace.$workspaceId._tabs.*` marshrutlari (pathless layout):
 Umumiy / To'plamlar / Jamoalar / A'zolar / Hujjatlar tablari alohida URL.
 
+Ish maydoni sozlamalari alohida sahifada (`workspace.$workspaceId.settings.tsx`). O'chirish faqat u yerda, egaga, nomni yozib tasdiqlagandan keyin: gateway avval a'zolar, muhitlar, jamoalar, so'ng har bir to'plamning endpoint va papkalarini, keyin to'plamlarni va oxirida maydon hujjatini o'chiradi. Ega a'zo hujjatini o'chirishga `firestore.rules` ruxsat beradi.
+
 Avatar rangi hujjatda saqlanmaydi: `localStorage` da (qurilma bo'yicha), boshqalar uchun
 id'dan hisoblanadi.
 

@@ -3,16 +3,14 @@ import { Link, Outlet } from '@tanstack/react-router'
 import {
   ArrowLeft,
   Clock,
-  Pencil,
+  Settings,
   UserIcon,
 } from 'lucide-react'
 import { cn } from '@/core/lib/cn'
 import { formatDate } from '@/core/lib/format'
-import { Button } from '@/shared/ui/button'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import { EntityTile } from '@/shared/ui/entity-tile'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
-import { WorkspaceFormDialog } from './workspace-form-dialog'
 import { useWorkspaceActions } from './use-workspace-actions'
 import { useWorkspacesStore } from './workspaces-store'
 import { useT } from '@/app/providers/i18n-provider'
@@ -39,7 +37,6 @@ export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
   const loadCollections = useCollectionsStore((state) => state.loadCollections)
 
   const actions = useWorkspaceActions(workspaceId)
-  const [editing, setEditing] = useState(false)
   const [settled, setSettled] = useState(false)
 
   useEffect(() => {
@@ -112,10 +109,14 @@ export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
             </div>
           </div>
           {actions.manages && (
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-              <Pencil className="size-3.5" />
-              {t('workspace.edit')}
-            </Button>
+            <Link
+              to="/workspace/$workspaceId/settings"
+              params={{ workspaceId }}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium transition hover:bg-accent"
+            >
+              <Settings className="size-3.5" />
+              {t('workspace.settings')}
+            </Link>
           )}
         </div>
 
@@ -149,7 +150,6 @@ export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
         <Outlet />
       </div>
 
-      <WorkspaceFormDialog open={editing} workspace={current} onClose={() => setEditing(false)} />
       {actions.overlays}
     </div>
   )

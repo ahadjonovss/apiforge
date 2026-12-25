@@ -583,6 +583,21 @@ export const uz = {
   'profile.strengthFair': "O'rtacha parol",
   'profile.strengthGood': "Yaxshi parol",
   'profile.strengthStrong': "Kuchli parol",
+
+  'workspace.settings': "Sozlamalar",
+  'workspace.settingsTitle': "Maydon sozlamalari",
+  'workspace.settingsBasics': "Asosiy",
+  'workspace.settingsBasicsHint': "Nomi, tavsifi, ikonka va rang",
+  'workspace.settingsMembers': "A'zolar va rollar",
+  'workspace.settingsMembersHint': "A'zolarni taklif qilish, rollarni o'zgartirish va chiqarish «A'zolar» yorlig'ida",
+  'workspace.settingsMembersLink': "«A'zolar» yorlig'iga o'tish",
+  'workspace.dangerZone': "Xavfli zona",
+  'workspace.dangerHint': "Bu amallarni qaytarib bo'lmaydi",
+  'workspace.delete': "Maydonni o'chirish",
+  'workspace.deleteHint': "Jamoalar, a'zolar, muhitlar va barcha to'plamlar (papkalar va endpointlar bilan) butunlay o'chadi.",
+  'workspace.deleteOwnerOnly': "Maydonni faqat ega o'chira oladi.",
+  'workspace.noAccess': "Sozlamalarni faqat ega va adminlar o'zgartira oladi",
+  'confirm.typeToConfirm': "Tasdiqlash uchun «{name}» deb yozing",
 }
 
 export type MessageKey = keyof typeof uz

@@ -53,7 +53,8 @@ service cloud.firestore {
       match /members/{memberId} {
         allow read: if isMemberOf(workspaceId);
         allow create: if isAdminOf(workspaceId);
-        allow delete: if isAdminOf(workspaceId) && resource.data.role != 'owner';
+        allow delete: if isAdminOf(workspaceId)
+          && (resource.data.role != 'owner' || isOwnerOf(workspaceId));
         allow update: if isAdminOf(workspaceId)
           && (
             request.resource.data.role == resource.data.role
