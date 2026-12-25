@@ -153,6 +153,29 @@ bo'lmagan `parentId`). Ikkalasida ham tegishli tugun ildizga chiqariladi, ya'ni
 ma'lumot ko'rinmay qolmaydi va rekursiya cheksizlikka ketmaydi. Papkani o'z avlodiga
 ko'chirish `moveFolder` da rad etiladi.
 
+**Tartib — `order` maydoni.** Papkalar va endpointlar bitta ota ichida alohida
+ketma-ketlikda turadi (daraxtda avval papkalar, keyin endpointlar), shuning uchun
+`order` har bir tur uchun 0 dan qayta sanaladi. `application/reorder.ts` sof
+funksiya: ro'yxatlar + sudralgan tugun + nishon + joylashuv
+(`before` / `after` / `inside`) → **faqat o'zgargan** hujjatlar. Papkani o'z avlodiga
+yoki o'ziga tashlash jimgina rad etiladi (`isDescendant`), aks holda daraxtdan
+butun shox uzilib qolardi.
+
+Yozuv `writeBatch` bilan va 400 talik bo'laklarda (Firestore chegarasi 500): tartib
+yo butunlay o'zgaradi, yo umuman o'zgarmaydi. Faqat `order` va ota maydoni yoziladi —
+to'liq hujjat emas, aks holda sudrab tashlash boshqa joyda tahrirlangan endpointni
+eski holatiga qaytarib yuborardi. Store optimistik yangilanadi va xatoda eski
+ro'yxatni tiklaydi, chunki drag-and-drop tarmoq kechikishini ko'tarmaydi.
+
+Interfeys **HTML5 drag-and-drop**, kutubxonasiz. Qatorning yuqori/quyi cheti —
+`before`/`after`, papkaning o'rta qismi — `inside`; daraxtdan tashqaridagi bo'sh
+joyga tashlash to'plam ildiziga ko'chiradi.
+
+Chap panel yig'iladi: `Panel` ning `collapsible` va `collapsedSize="40px"` i bilan,
+ya'ni yopilganda ham 40px lik tasma qoladi va undagi tugma uni qaytaradi. Panel
+umuman olib tashlanmaydi, chunki `react-resizable-panels` da Group bolalari faqat
+Panel bo'lishi kerak — tasma shu Panel ichida yashaydi.
+
 ## To'plam konfiguratsiyasining merosi
 
 To'plamning `baseUrl`, `headers` va `auth` sozlamalari endpointga **nusxalanmaydi** —
@@ -214,6 +237,46 @@ yuborilmaydi, chunki bu serverda ko'pincha validatsiya xatosiga aylanadi.
 `form-data` da `Content-Type` ataylab o'chiriladi: boundary'ni brauzer o'zi
 qo'yadi. `binary` da esa fayl turidan olinadi, agar qo'lda yozilmagan bo'lsa.
 
+## MCP — Claude'ni ulash
+
+Foydalanuvchi profilida token yaratadi va uni Claude Code'ga beradi; Claude shundan
+keyin uning to'plamlari va endpointlarini **o'qiydi va yozadi**.
+
+| Fayl | Vazifa |
+|---|---|
+| `api/mcp.ts` | Streamable HTTP MCP endpointi (JSON-RPC: initialize, tools/list, tools/call) |
+| `api/mcp-token.ts` | Ulanish tokenini beradi (ID token bilan himoyalangan) |
+| `api/_mcp-auth.ts` | Tokenni shifrlash/ochish va refresh → ID token almashuvi |
+| `api/_firestore.ts` | Firestore REST klienti va tipli qiymat konvertori |
+| `api/_mcp-tools.ts` | Tool ta'riflari va ularning bajarilishi |
+
+**Admin SDK ataylab ishlatilmaydi.** Funksiya Firestore'ga **REST orqali, aynan
+o'sha foydalanuvchining ID tokeni bilan** murojaat qiladi — ya'ni `firestore.rules`
+o'zgarishsiz kuchda qoladi. Admin SDK qo'yilganda funksiya qoidalarni butunlay
+chetlab o'tardi va a'zolik tekshiruvini noldan qayta yozishga to'g'ri kelardi;
+bitta e'tiborsizlik butun ma'lumotni ochib qo'yardi. Shunga qaramay har bir tool
+`assertMember` bilan ish maydoni a'zoligini ham tekshiradi — qoidalar ishlamay
+qolsa ikkinchi to'siq bo'lsin uchun.
+
+**Sessiya qanday uzaytiriladi.** ID token bir soatda tugaydi, MCP ulanishi esa
+undan uzoq yashaydi. Shuning uchun ulanish tokeni ichida foydalanuvchining
+**refresh tokeni** turadi (AES-256-GCM, `APIFORGE_MCP_SECRET` kaliti bilan), server
+uni `securetoken.googleapis.com` orqali ID tokenga almashtirib, 2 daqiqa zaxira
+bilan keshlaydi. Token stateless — hech qanday yangi kolleksiya yoki jadval
+kerak emas.
+
+**Bekor qilish — zaif joy:** token faqat foydalanuvchi barcha qurilmalardan
+chiqqanida (refresh token almashganida) kuchini yo'qotadi. UI shuni ochiq aytadi.
+
+**O'chirish tool'i yo'q.** `create_*` va `update_*` bor, `delete_*` yo'q — agent
+noto'g'ri qadam tashlasa ma'lumot yo'qolmasin uchun.
+
+Vercel'da ikkita env kerak: `APIFORGE_MCP_SECRET` (ixtiyoriy uzun satr) va
+`APIFORGE_FIREBASE_API_KEY` (o'sha project'ning web API kaliti). Dev server'da
+`vite.config.ts` dagi `apiforge-dev-api` plagini `api/*.ts` ni o'zi mount qiladi
+va ikkala qiymatni lokal standart bilan to'ldiradi, ya'ni deploy qilmasdan
+sinash mumkin.
+
 ## Konfiguratsiya qayerda turadi
 
 Firebase web konfiguratsiyasi `core/config/firebase-config.ts` da, `.env` faqat
@@ -265,6 +328,17 @@ tashlab yuboriladi — aks holda `fetch` "GET cannot have body" deb yiqilardi.
 ga to'g'ridan-to'g'ri o'tish mumkin, va target HTML qaytarsa u **apiforge.uz origin'ida**
 ishga tushardi — ya'ni Firebase tokeni va localStorage hujumchi qo'lida bo'lardi.
 Klient haqiqiy turni `x-apiforge-content-type` dan tiklaydi.
+
+Javob paneli esa HTML javobni **Ko'rinishi** (Preview) tabida ko'rsatadi —
+`<iframe sandbox="allow-scripts" srcDoc={body}>`. Bu yuqoridagi qoidaga zid emas:
+`allow-same-origin` berilmagani uchun iframe **opaque origin** oladi, ya'ni
+ichidagi skript bizning `localStorage`, cookie va DOM'imizga yeta olmaydi;
+`allow-top-navigation` va `allow-forms` ham yo'q. Xavfli kombinatsiya
+`allow-scripts` + `allow-same-origin` — aynan shu berilmaydi. Skriptga umuman
+ruxsat berilishining sababi: PHP `dd()`/`dump()` natijasi (Symfony var-dumper)
+ochib-yopish uchun inline JS ishlatadi, usiz dump o'qib bo'lmaydigan devor
+bo'lib qoladi. HTML javobda Preview birinchi bo'lib ochiladi, chunki bunday
+javobning xom matni odatda foydasiz.
 
 Shu sababdan `set-cookie`, `strict-transport-security`, `clear-site-data` va
 `content-security-policy` ham uzatilmaydi: ular target'niki bo'lsa ham **bizning
@@ -350,7 +424,15 @@ Postman import'i skriptlarni hamon ogohlantirish bilan tashlab yuboradi: ular `p
 API'siga yozilgan, bizniki esa `af.*` — jimgina ko'chirish ishlamaydigan kod hosil
 qilardi.
 
-## Avtomatik saqlash
+## Ochilish bo'limi va avtomatik saqlash
+
+Endpoint ochilganda so'rov paneli metodga qarab bo'lim tanlaydi: tanasi bo'lishi
+mumkin bo'lgan metodlarda **Body**, GET va HEAD da **Params**. Qoida bitta joyda —
+`core/domain/http.ts` dagi `carriesBody`, uni `build-http-call` ham ishlatadi, ya'ni
+"GET da body yo'q" mantig'i ikki nusxada yurmaydi. Almashish faqat **boshqa tab
+ochilganda** bo'ladi (render paytida `tab.id` solishtiriladi, effekt emas —
+ortiqcha chizish yo'q); metod qo'lda o'zgartirilganda bo'lim joyida qoladi, aks
+holda yozib turgan odamni panel tashlab ketardi.
 
 Endpoint tahrirlanganda 800ms tinchlikdan keyin o'zi saqlanadi. Qo'lda "Saqlash"
 tugmasi yo'q, o'rniga holat ko'rsatiladi: Saqlanmagan → Saqlanmoqda → Saqlandi.
@@ -414,7 +496,7 @@ Uch daraja, hammasi markdown:
 |---|---|---|
 | To'plam | `ApiCollection.docs` | Collection bosh sahifasi — to'plam ochilganda birinchi shu chiqadi |
 | Endpoint | `RequestDef.docs` | **Docs** tugmasi — alohida to'liq sahifa |
-| Status kod | `RequestDef.responseDocs[]` | Javob panelining tepasida, **doim ko'rinadi** |
+| Status kod | `RequestDef.responseDocs[]` | **Javoblar** tugmasi — Docs yonida, alohida to'liq sahifa |
 
 `responseDocs` da `status` **matn**, chunki `4xx` kabi guruhlar ham yoziladi.
 
@@ -426,14 +508,13 @@ har doim ham to'g'ri JSON bo'lavermaydi).
 Eski yozuvlar markdown ``` bloklari ichida edi; `stripFence` ularni o'qishda
 ochib beradi, ya'ni migratsiya kerak emas.
 
-Javob paneli **faqat tanasi yozilgan** misollarni ko'rsatadi (`hasExampleData`),
-oxirida `+` tugmasi bilan. Yangi kod qo'shilayotganda yozuv hali bo'sh bo'ladi —
-shuning uchun ochiq turgani istisno qilinadi, aks holda yozayotganingizda
-qatordan yo'qolib ketardi. Yopilganda bo'sh yozuv `pruneEmptyExample` bilan
-o'chiriladi, ya'ni tasodifiy bosishlardan bo'sh yozuvlar to'planib qolmaydi.
-Javob kelganda mos kod ajratiladi, «Javobni saqlash» tugmasi esa haqiqiy javobni
-o'sha kod misoliga aylantiradi (JSON bo'lsa chiroyli formatlab, ```json blokka o'rab).
-Tahrirlash ham shu yerda — hujjat tasvirlayotgan javobning yonida.
+Misollar **Javoblar** sahifasida (`endpoint-responses.tsx`), endpoint sarlavhasidagi
+tugma ostida. Ilgari ular javob panelining tepasidagi tor chiziqda edi: har bir
+misolni ochib-yopib ko'rish kerak edi, javobning o'ziga esa joy qolmasdi.
+Sahifada har bir misol — karta: status, sarlavha va JSON tanasi **bevosita
+tahrirlanadi**, edit rejimi yo'q (saqlash avtomatik). Javob kelgan bo'lsa
+«Javobni saqlash» tugmasi uni o'sha status kodli misolga aylantiradi, mos
+keladigan karta esa ramka bilan ajratiladi.
 
 Endpoint hujjati esa **Docs** tugmasi ostida alohida to'liq sahifada: nomi, metodi,
 hal qilingan manzili, markdown matn va pastda barcha javob misollari birga.
@@ -445,6 +526,40 @@ manbasi bo'lolmaydi. Sanitizatsiya kutubxonasi shu sababli kerak emas.
 Postman import'da `item.description` → endpoint docs, `response[]` misollari →
 `responseDocs` (body ```json blokka o'raladi). Bular ilgari tashlab
 yuborilardi.
+
+MCP ham shu misollarni yozadi: `create_endpoint` va `update_endpoint` dagi
+`responseDocs` maydoni `{status, title, body}` ro'yxatini oladi va mavjud
+ro'yxatni **butunlay almashtiradi** (`id` serverda beriladi). Ya'ni agent avval
+`get_endpoint` bilan borini o'qib, keyin to'liq ro'yxatni yuborishi kerak;
+maydon berilmasa ro'yxat tegilmaydi, `[]` esa uni tozalaydi.
+
+## Endpoint va papka havolasi
+
+Endpoint ham, papka ham havola bilan ulashiladi:
+`/workspace/{wid}/collection/{cid}?endpoint={eid}` va `…?folder={fid}`. Havola
+**ochiq emas** — uni ochgan odam tizimga kirgan va ish maydoni a'zosi bo'lishi
+shart. Shu sababli `firestore.rules` tegilmagan va hech narsa tashqariga chiqmaydi.
+
+Papkada ochiladigan sahifa yo'q, shuning uchun papka havolasi butun zanjirni
+yozadi va papkani 2.5 soniya ramka bilan ajratadi — aks holda havola bosilganda
+ko'zga ko'rinadigan hech narsa o'zgarmasdi.
+
+Link qo'llanilgach **URL dan o'chiriladi** (`search: {}`, `replace: true`): aks holda
+foydalanuvchi boshqa endpointga o'tgandan keyin ham manzil qatorida eski `endpoint`
+turardi va undan nusxa olgan odam noto'g'ri havolani ulashardi. Nusxalash uchun
+alohida tugma bor — endpoint sarlavhasida va qator menyusida; `endpointLink` sof
+funksiya, qismlar `encodeURIComponent` dan o'tadi.
+
+Havola ochilganda endpointning barcha ota papkalari yoziladi (`ancestorFolderIds`),
+aks holda tab ochilsa ham daraxtda yopiq papka ichida ko'rinmay qolardi.
+
+**Kirmagan odam uchun `?next=`.** `RequireAuth` `/login` ga yo'naltirganda joriy
+manzilni `next` da olib ketadi, `LoginPage` esa kirgandan keyin o'sha yerga qaytaradi —
+bo'lmasa ulashilgan havola aynan o'zi kerak bo'lgan odamda, kirish sahifasida uzilib
+qolardi. `features/auth/application/next-path.ts` dagi `safeNextPath` faqat bitta `/`
+bilan boshlanadigan ichki yo'lni o'tkazadi: `//evil.com` va `/\evil.com` protokolga
+nisbiy manzil bo'lib ochiq redirect hosil qilardi, `/login` va `/register` esa siklga
+olib kelardi.
 
 ## Postman import
 
@@ -465,6 +580,32 @@ body JSON'ga o'giriladi (bu ham ogohlantiriladi).
 
 Parser buzuq ma'lumotda yiqilmaydi: notanish metod GET ga, notanish auth `none` ga
 tushadi, `info` yo'q fayl esa aniq xato bilan rad etiladi.
+
+## Postman eksporti
+
+Teskari yo'nalish `application/build-postman.ts` da, o'sha feature ichida — Postman
+formatini biladigan kod bitta joyda tursin uchun. Sof funksiya: tekis papka va
+endpoint ro'yxati → v2.1 kolleksiya obyekti. Nimani eksport qilishni
+`collections/application/export-scope.ts` tanlaydi: `folderScope` butun ostki
+daraxtni oladi va bevosita bolalarni ildizga ko'taradi, `endpointScope` esa bitta
+so'rovni. Ikkalasida ham hosil bo'lgan kolleksiya o'sha papka yoki endpoint nomi
+bilan ataladi.
+
+**Meros eksportda yoyiladi.** APIForge'da `baseUrl`, headerlar va auth to'plam
+darajasida turadi va so'rov yuborilayotganda qo'llanadi; Postman'da bunday meros
+yo'q. Shuning uchun to'plam headerlari har bir so'rovga **ko'chiriladi** (nom
+to'qnashsa endpoint g'olib — `build-http-call` dagi qoidaning o'zi), `baseUrl` esa
+`{{baseUrl}}` o'zgaruvchisiga aylanadi va nisbiy manzillarga prefiks bo'ladi.
+Absolyut manzil tegilmaydi. Aks holda bitta papkani eksport qilgan odam Postman'da
+ishlamaydigan so'rovlar to'plamini olardi.
+
+`responseDocs` → `response[]`. `status` matn bo'lgani uchun `code` ni to'g'ridan
+`parseInt` qilib bo'lmaydi: `4xx` dan `4` chiqardi. Shuning uchun faqat uch xonali
+raqam o'zi olinadi, `Nxx` guruhi `N*100` ga aylanadi, qolgani `200`; asl matn
+`status` da saqlanib qoladi.
+
+Eksport qilinmaydigan narsalar: `captures` va `script` (ular `af.*` da, Postman
+esa `pm.*` kutadi) hamda `binary` body (fayl baribir saqlanmaydi).
 
 ## Xatolarni tasniflash
 

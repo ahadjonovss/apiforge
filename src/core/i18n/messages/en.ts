@@ -76,6 +76,24 @@ export const en: typeof uz = {
 
   'profile.title': 'Profile',
   'profile.backToWorkbench': 'Back to the workbench',
+  'mcp.title': 'Connect Claude (MCP)',
+  'mcp.hint':
+    'Claude Code sees this workbench: collections, endpoints, environments — reads them and writes new ones.',
+  'mcp.urlLabel': 'MCP URL',
+  'mcp.create': 'Create connection token',
+  'mcp.commandLabel': 'Run this in your terminal',
+  'mcp.copy': 'Copy',
+  'mcp.warning':
+    'The token acts as you and is shown once. Do not share it; to revoke, sign out of all devices and sign in again.',
+  'mcp.toolsTitle': 'What Claude can do',
+  'mcp.toolsList':
+    'Read workspaces, collections and endpoints; create endpoints and folders; edit an endpoint; write collection and environment variables.',
+  'mcp.noDelete': 'No delete tool is exposed on purpose — an agent mistake cannot destroy data.',
+  'mcp.error.signedOut': 'Sign in first',
+  'mcp.error.noSession': 'No session found — sign out and in again',
+  'mcp.error.unreachable': 'The server did not answer',
+  'mcp.error.notConfigured': 'Server is not configured: APIFORGE_MCP_SECRET is missing',
+  'mcp.error.failed': 'Could not create the token',
   'profile.info': 'Profile details',
   'profile.infoHint': 'Change your name and avatar link',
   'profile.avatarUrl': 'Avatar link',
@@ -127,6 +145,12 @@ export const en: typeof uz = {
   'workspace.removeMember': 'Remove',
   'workspace.fromPostman': 'From Postman',
 
+  'workspace.scriptTitle': 'Shared script',
+  'workspace.scriptHint':
+    'Runs after every response in this workspace. It used to live on each endpoint separately — now it is in one place.',
+  'workspace.scriptReadOnly':
+    'Only the workspace owner or an admin can change the script.',
+  'workspace.scriptEmpty': 'No script yet',
   'workspace.docs': 'About this workspace',
   'workspace.docsEmpty': 'No documentation yet',
   'workspace.docsEmptyHint': 'Describe what this workspace is for and who works on what',
@@ -156,6 +180,7 @@ export const en: typeof uz = {
   'team.allAdded': 'Everyone in the workspace is already here',
   'team.memberCount': '{count} people',
   'team.edit': 'Edit team',
+  'team.delete': 'Delete team',
   'team.error.lastLead': 'The only lead cannot be removed — make someone else lead first',
   'team.manageHint': 'Only the owner and admins manage teams',
   'data.error.ownerRole': "The owner's role cannot be changed",
@@ -238,6 +263,14 @@ export const en: typeof uz = {
   'folder.hint': 'Folders can be nested inside each other',
   'folder.location': 'Location',
   'folder.root': 'Collection root',
+  'tree.actions': 'Actions',
+  'tree.addExample': 'Add response example',
+  'tree.duplicate': 'Duplicate',
+  'tree.copyLink': 'Copy link',
+  'tree.linkCopied': 'Link copied',
+  'tree.exportPostman': 'Export for Postman',
+  'tree.collapse': 'Collapse sidebar',
+  'tree.expand': 'Expand sidebar',
   'folder.addInside': 'Folder inside',
   'folder.error.self': 'A folder cannot be moved into itself',
   'folder.error.descendant': 'A folder cannot be moved into its own subfolder',
@@ -263,6 +296,11 @@ export const en: typeof uz = {
   'request.body': 'Body',
   'request.auth': 'Auth',
   'request.capture': 'Capture',
+  'request.script': 'Script',
+  'request.responses': 'Responses',
+  'request.scriptTitle': 'Post-response script',
+  'request.scriptHint':
+    'For this endpoint only. Runs after the workspace script; on a name clash this one wins. With an environment active, af.vars.set writes to the environment.',
   'request.docs': 'Docs',
   'request.urlPlaceholder': 'https://api.example.com/users',
   'request.pathPlaceholder': '/users',
@@ -290,6 +328,9 @@ export const en: typeof uz = {
   'auth.notInCollection': 'This request is not part of a collection, so nothing is inherited',
 
   'capture.title': 'Capture a value from the response',
+  'capture.toEnvironment': 'Written to the {name} environment',
+  'capture.toCollection':
+    'Written to collection variables — pick an environment and it goes there instead',
   'capture.hint':
     'After a successful request, a value from the response is written into a collection variable. This replaces the Postman test script.',
   'capture.example': 'For example: write access_token from the login response into authorizationToken',
@@ -313,6 +354,17 @@ export const en: typeof uz = {
   'environment.empty': 'No environments yet',
   'environment.pick': 'Pick an environment on the left',
   'environment.activate': 'Make active',
+  'environment.isActive': 'Active',
+  'environment.saved': 'Saved',
+  'environment.save': 'Save environment',
+  'environment.namePlaceholder': 'dev, prod, staging…',
+  'collection.dangerZone': 'Danger zone',
+  'collection.dangerHint':
+    'The collection, all its folders and endpoints are deleted for good. This cannot be undone.',
+  'collection.delete': 'Delete collection',
+  'environment.section': 'Environments',
+  'environment.sectionHint':
+    'Separate {{variable}} sets for dev, prod and other environments. The active one overrides collection variables when a request is sent.',
   'environment.peek': 'View variables',
   'environment.noVariables': 'No variables',
   'environment.emptyValue': '(empty)',
@@ -329,10 +381,6 @@ export const en: typeof uz = {
   'variable.saveTo': 'Save to',
   'variable.title': 'Variable value',
 
-  'request.script': 'Script',
-  'script.title': 'Post-response script',
-  'script.hint':
-    'Runs once the response arrives: branch on it, compute values, write variables.',
   'script.insertExample': 'Insert the token example',
   'script.apiTitle': 'Available API',
   'script.sandbox':
@@ -347,6 +395,18 @@ export const en: typeof uz = {
   'response.empty': 'Send a request — the response appears here',
   'response.body': 'Body',
   'response.headers': 'Headers',
+  'responses.title': 'Response examples',
+  'responses.hint':
+    'Sample responses per status code — used in the docs and in the response panel. Groups such as 4xx are fine.',
+  'responses.add': 'Add example',
+  'responses.empty': 'No response examples yet',
+  'responses.emptyHint':
+    'When a real response arrives, the save button turns it into an example.',
+  'responses.statusLabel': 'Status code',
+  'responses.confirmDelete': 'Delete the {status} example?',
+  'response.preview': 'Preview',
+  'response.previewHint':
+    'An HTML response renders in a sandbox — dd()/dump() output becomes readable.',
   'response.examples': 'Response examples',
   'response.examplesEmpty': 'none yet',
   'response.saveAs': 'Save response as {status}',
@@ -605,4 +665,6 @@ export const en: typeof uz = {
   'workspace.allCollections': "All collections",
 
   'workspace.newCollectionButton': "New collection",
+
+  'profile.tabMcp': "Claude (MCP)",
 }

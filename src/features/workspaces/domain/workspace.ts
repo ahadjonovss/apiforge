@@ -10,6 +10,7 @@ export interface Workspace {
   icon: string
   color: EntityColor
   docs: string
+  script: string
   ownerId: string
   memberIds: string[]
   createdAt: number

@@ -26,7 +26,9 @@ interface WorkspacesState {
 
   openWorkspace: (workspaceId: string) => Promise<void>
   updateWorkspace: (workspaceId: string, values: WorkspaceValues) => Promise<boolean>
+  ensureWorkspace: (workspaceId: string) => Promise<void>
   saveDocs: (workspaceId: string, docs: string) => Promise<boolean>
+  saveScript: (workspaceId: string, script: string) => Promise<boolean>
 
   addMember: (workspaceId: string, email: string, role: WorkspaceRole) => Promise<boolean>
   removeMember: (workspaceId: string, userId: string) => Promise<boolean>
@@ -121,6 +123,16 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
         }))
       }),
 
+    ensureWorkspace: async (workspaceId) => {
+      if (get().current?.id === workspaceId) return
+      try {
+        const current = await workspaceService.get(workspaceId)
+        if (current) set({ current })
+      } catch {
+        return
+      }
+    },
+
     openWorkspace: async (workspaceId) => {
       set({ loading: true, error: null })
       try {
@@ -135,6 +147,14 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
       run(async () => {
         await workspaceService.update(workspaceId, values)
         await refreshWorkspace(workspaceId)
+      }),
+
+    saveScript: (workspaceId, script) =>
+      run(async () => {
+        await workspaceService.saveScript(workspaceId, script)
+        set((state) => ({
+          current: state.current ? { ...state.current, script } : state.current,
+        }))
       }),
 
     saveDocs: (workspaceId, docs) =>

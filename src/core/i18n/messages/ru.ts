@@ -76,6 +76,24 @@ export const ru: typeof uz = {
 
   'profile.title': 'Профиль',
   'profile.backToWorkbench': 'Вернуться к рабочей области',
+  'mcp.title': 'Подключение Claude (MCP)',
+  'mcp.hint':
+    'Claude Code видит это рабочее пространство: коллекции, эндпоинты, окружения — читает и создаёт новые.',
+  'mcp.urlLabel': 'Адрес MCP',
+  'mcp.create': 'Создать токен подключения',
+  'mcp.commandLabel': 'Выполните эту команду в терминале',
+  'mcp.copy': 'Копировать',
+  'mcp.warning':
+    'Токен действует от вашего имени и показывается только один раз. Не передавайте его; чтобы отозвать — выйдите на всех устройствах и войдите заново.',
+  'mcp.toolsTitle': 'Что сможет Claude',
+  'mcp.toolsList':
+    'Читать пространства, коллекции и эндпоинты; создавать эндпоинты и папки; редактировать эндпоинт; записывать переменные коллекции и окружения.',
+  'mcp.noDelete': 'Инструмент удаления намеренно не выдан — ошибка агента не уничтожит данные.',
+  'mcp.error.signedOut': 'Сначала войдите',
+  'mcp.error.noSession': 'Сессия не найдена — выйдите и войдите снова',
+  'mcp.error.unreachable': 'Сервер не ответил',
+  'mcp.error.notConfigured': 'Сервер не настроен: нет APIFORGE_MCP_SECRET',
+  'mcp.error.failed': 'Токен не создан',
   'profile.info': 'Данные профиля',
   'profile.infoHint': 'Измените имя и ссылку на аватар',
   'profile.avatarUrl': 'Ссылка на аватар',
@@ -127,6 +145,12 @@ export const ru: typeof uz = {
   'workspace.removeMember': 'Исключить',
   'workspace.fromPostman': 'Из Postman',
 
+  'workspace.scriptTitle': 'Общий скрипт',
+  'workspace.scriptHint':
+    'Выполняется после ответа на каждый запрос в этом пространстве. Раньше он был у каждого эндпоинта отдельно — теперь в одном месте.',
+  'workspace.scriptReadOnly':
+    'Менять скрипт может только владелец пространства или админ.',
+  'workspace.scriptEmpty': 'Скрипт не задан',
   'workspace.docs': 'О рабочем пространстве',
   'workspace.docsEmpty': 'Документация не написана',
   'workspace.docsEmptyHint': 'Опишите, для чего это пространство и кто чем занимается',
@@ -156,6 +180,7 @@ export const ru: typeof uz = {
   'team.allAdded': 'Все участники пространства уже добавлены',
   'team.memberCount': '{count} чел.',
   'team.edit': 'Редактировать команду',
+  'team.delete': 'Удалить команду',
   'team.error.lastLead': 'Нельзя убрать единственного руководителя — сначала назначьте другого',
   'team.manageHint': 'Командами управляют только владелец и админ',
   'data.error.ownerRole': 'Роль владельца изменить нельзя',
@@ -238,6 +263,14 @@ export const ru: typeof uz = {
   'folder.hint': 'Папки могут быть вложены друг в друга',
   'folder.location': 'Расположение',
   'folder.root': 'Корень коллекции',
+  'tree.actions': 'Действия',
+  'tree.addExample': 'Добавить пример ответа',
+  'tree.duplicate': 'Дублировать',
+  'tree.copyLink': 'Скопировать ссылку',
+  'tree.linkCopied': 'Ссылка скопирована',
+  'tree.exportPostman': 'Экспорт для Postman',
+  'tree.collapse': 'Свернуть список',
+  'tree.expand': 'Развернуть список',
   'folder.addInside': 'Папку внутрь',
   'folder.error.self': 'Нельзя переместить папку внутрь себя',
   'folder.error.descendant': 'Нельзя переместить папку в свою вложенную папку',
@@ -263,6 +296,11 @@ export const ru: typeof uz = {
   'request.body': 'Body',
   'request.auth': 'Auth',
   'request.capture': 'Capture',
+  'request.script': 'Скрипт',
+  'request.responses': 'Ответы',
+  'request.scriptTitle': 'Скрипт после ответа',
+  'request.scriptHint':
+    'Только для этого эндпоинта. Выполняется после скрипта пространства; при совпадении имён побеждает этот. Если окружение активно, af.vars.set пишет в окружение.',
   'request.docs': 'Docs',
   'request.urlPlaceholder': 'https://api.example.com/users',
   'request.pathPlaceholder': '/users',
@@ -290,6 +328,9 @@ export const ru: typeof uz = {
   'auth.notInCollection': 'Этот запрос не привязан к коллекции, наследование недоступно',
 
   'capture.title': 'Сохранение значения из ответа',
+  'capture.toEnvironment': 'Запишется в окружение {name}',
+  'capture.toCollection':
+    'Запишется в переменные коллекции — если выбрать окружение, запись пойдёт в него',
   'capture.hint':
     'После успешного запроса значение из ответа записывается в переменную коллекции. Заменяет тестовый скрипт Postman.',
   'capture.example': 'Например: записать access_token из ответа логина в authorizationToken',
@@ -313,6 +354,17 @@ export const ru: typeof uz = {
   'environment.empty': 'Окружений пока нет',
   'environment.pick': 'Выберите окружение слева',
   'environment.activate': 'Сделать активным',
+  'environment.isActive': 'Активно',
+  'environment.saved': 'Сохранено',
+  'environment.save': 'Сохранить окружение',
+  'environment.namePlaceholder': 'dev, prod, staging…',
+  'collection.dangerZone': 'Опасная зона',
+  'collection.dangerHint':
+    'Коллекция со всеми папками и эндпоинтами будет удалена безвозвратно.',
+  'collection.delete': 'Удалить коллекцию',
+  'environment.section': 'Окружения',
+  'environment.sectionHint':
+    'Отдельные наборы {{переменных}} для dev, prod и других окружений. Активное окружение перекрывает переменные коллекции при отправке запроса.',
   'environment.peek': 'Посмотреть переменные',
   'environment.noVariables': 'Переменных нет',
   'environment.emptyValue': '(пусто)',
@@ -329,10 +381,6 @@ export const ru: typeof uz = {
   'variable.saveTo': 'Куда сохранить',
   'variable.title': 'Значение переменной',
 
-  'request.script': 'Скрипт',
-  'script.title': 'Скрипт после ответа',
-  'script.hint':
-    'Выполняется после получения ответа: условия, вычисления и запись в переменные.',
   'script.insertExample': 'Вставить пример с токеном',
   'script.apiTitle': 'Доступный API',
   'script.sandbox':
@@ -347,6 +395,18 @@ export const ru: typeof uz = {
   'response.empty': 'Отправьте запрос — ответ появится здесь',
   'response.body': 'Body',
   'response.headers': 'Headers',
+  'responses.title': 'Примеры ответов',
+  'responses.hint':
+    'Образцы ответов по статус-кодам — используются в документации и в панели ответа. Можно писать группы вроде 4xx.',
+  'responses.add': 'Добавить пример',
+  'responses.empty': 'Примеров ответа пока нет',
+  'responses.emptyHint':
+    'Когда придёт настоящий ответ, кнопка «Сохранить ответ» превратит его в пример.',
+  'responses.statusLabel': 'Статус-код',
+  'responses.confirmDelete': 'Удалить пример {status}?',
+  'response.preview': 'Превью',
+  'response.previewHint':
+    'HTML-ответ показывается в изолированном sandbox — вывод dd()/dump() читается нормально.',
   'response.examples': 'Примеры ответов',
   'response.examplesEmpty': 'пока нет',
   'response.saveAs': 'Сохранить ответ как {status}',
@@ -605,4 +665,6 @@ export const ru: typeof uz = {
   'workspace.allCollections': "Все коллекции",
 
   'workspace.newCollectionButton': "Новая коллекция",
+
+  'profile.tabMcp': "Claude (MCP)",
 }

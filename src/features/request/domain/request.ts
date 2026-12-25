@@ -33,6 +33,7 @@ export interface InheritedConfig {
   variables: VariableScope
   variableSources?: Record<string, VariableSource>
   environmentName?: string | null
+  script?: string
 }
 
 export interface ResponseDoc {

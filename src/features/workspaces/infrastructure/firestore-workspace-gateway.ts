@@ -37,6 +37,7 @@ function toWorkspace(id: string, data: DocumentData): Workspace {
     description: data.description ?? '',
     ...readAppearance(data, WORKSPACE_APPEARANCE),
     docs: data.docs ?? '',
+    script: data.script ?? '',
     ownerId: data.ownerId ?? '',
     memberIds: data.memberIds ?? [],
     createdAt: data.createdAt ?? 0,
@@ -120,6 +121,7 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
         icon,
         color,
         docs: '',
+        script: '',
         ownerId: owner.id,
         memberIds: [owner.id],
         createdAt: now,
@@ -132,6 +134,7 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
         icon,
         color,
         docs: workspace.docs,
+        script: workspace.script,
         ownerId: workspace.ownerId,
         memberIds: workspace.memberIds,
         createdAt: now,
@@ -188,6 +191,14 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
   async saveDocs(workspaceId, docs) {
     try {
       await updateDoc(doc(db, WORKSPACES, workspaceId), { docs, updatedAt: Date.now() })
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
+  async saveScript(workspaceId, script) {
+    try {
+      await updateDoc(doc(db, WORKSPACES, workspaceId), { script, updatedAt: Date.now() })
     } catch (error) {
       throw toDataFailure(error)
     }

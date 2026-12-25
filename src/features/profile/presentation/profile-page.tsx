@@ -22,6 +22,7 @@ import {
   type ProfileValues,
 } from '@/features/auth/application/schemas'
 import { AuthErrorNote, AuthSuccessNote } from '@/features/auth/presentation/auth-error-note'
+import { McpSection } from '@/features/mcp'
 import { useI18n, useT } from '@/app/providers/i18n-provider'
 import { useTheme } from '@/app/providers/theme-provider'
 
@@ -344,7 +345,7 @@ function PasswordForm() {
   )
 }
 
-type ProfileTab = 'profile' | 'security' | 'preferences'
+type ProfileTab = 'profile' | 'security' | 'preferences' | 'mcp'
 
 export function ProfilePage() {
   const t = useT()
@@ -360,6 +361,7 @@ export function ProfilePage() {
     { key: 'profile', label: t('profile.tabProfile') },
     { key: 'security', label: t('profile.tabSecurity') },
     { key: 'preferences', label: t('profile.tabPreferences') },
+    { key: 'mcp', label: t('profile.tabMcp') },
   ]
 
   return (
@@ -409,6 +411,7 @@ export function ProfilePage() {
             {tab === 'profile' && <ProfileForm />}
             {tab === 'security' && <PasswordForm />}
             {tab === 'preferences' && <PreferencesForm />}
+            {tab === 'mcp' && <McpSection />}
           </div>
         </div>
       </div>

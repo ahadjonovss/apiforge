@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -8,6 +8,7 @@ import { DataErrorNote } from '@/shared/ui/data-error-note'
 import { IconColorPicker } from '@/shared/ui/icon-color-picker'
 import { TextField } from '@/shared/ui/text-field'
 import { useConfirm } from '@/shared/ui/confirm-dialog'
+import { ScriptEditor } from '@/features/request/presentation/script-editor'
 import { workspaceSchema, type WorkspaceValues } from '../application/schemas'
 import type { Workspace } from '../domain/workspace'
 import { useWorkspaceActions } from './use-workspace-actions'
@@ -38,6 +39,62 @@ function Section({
       </h2>
       {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
       <div className="mt-4 flex flex-col gap-3">{children}</div>
+    </section>
+  )
+}
+
+function ScriptSection({ workspace, canEdit }: { workspace: Workspace; canEdit: boolean }) {
+  const t = useT()
+  const pending = useWorkspacesStore((state) => state.pending)
+  const error = useWorkspacesStore((state) => state.error)
+  const saveScript = useWorkspacesStore((state) => state.saveScript)
+
+  const [draft, setDraft] = useState(workspace.script)
+
+  useEffect(() => {
+    setDraft(workspace.script)
+  }, [workspace.id, workspace.script])
+
+  const dirty = draft !== workspace.script
+
+  return (
+    <section className="rounded-lg border border-border bg-card p-5">
+      <h2 className="text-sm font-semibold">{t('workspace.scriptTitle')}</h2>
+      <p className="mt-0.5 text-xs text-muted-foreground">{t('workspace.scriptHint')}</p>
+
+      {canEdit ? (
+        <>
+          <div className="-mx-5 mt-2">
+            <ScriptEditor value={draft} onChange={setDraft} />
+          </div>
+
+          <DataErrorNote error={error} />
+
+          <div className="mt-2 flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              loading={pending}
+              disabled={pending || !dirty}
+              onClick={() => void saveScript(workspace.id, draft)}
+            >
+              {t('common.save')}
+            </Button>
+            {dirty && (
+              <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(workspace.script)}>
+                {t('common.cancel')}
+              </Button>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="mt-4 flex flex-col gap-2">
+          <p className="text-xs text-muted-foreground">{t('workspace.scriptReadOnly')}</p>
+          <pre className="max-h-72 overflow-auto rounded-md border border-border bg-muted p-3 font-mono text-[11px]">
+            {workspace.script.trim() || t('workspace.scriptEmpty')}
+          </pre>
+        </div>
+      )}
     </section>
   )
 }
@@ -107,6 +164,8 @@ function SettingsForm({
             {...register('description')}
           />
         </Section>
+
+        <ScriptSection workspace={workspace} canEdit />
 
         <Section
           title={t('workspace.settingsMembers')}

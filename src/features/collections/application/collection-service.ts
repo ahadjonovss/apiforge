@@ -17,6 +17,7 @@ import {
   folderSchema,
   type CollectionValues,
 } from './schemas'
+import type { ReorderPlan } from './reorder'
 import { descendantFolderIds, isDescendant } from './tree'
 
 function assertValid(result: { success: boolean; error?: { issues: { message: string }[] } }) {
@@ -233,6 +234,14 @@ export function createCollectionService(gateway: CollectionGateway) {
       endpoint: RequestDef,
     ): Promise<void> {
       return gateway.saveEndpoint(workspaceId, collectionId, endpoint)
+    },
+
+    applyReorder(
+      workspaceId: string,
+      collectionId: string,
+      plan: ReorderPlan,
+    ): Promise<void> {
+      return gateway.reorder(workspaceId, collectionId, plan)
     },
 
     removeEndpoint(
