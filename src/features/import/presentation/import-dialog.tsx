@@ -1,10 +1,14 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type DragEvent } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { AlertTriangle, FileJson, Upload } from 'lucide-react'
+import { AlertTriangle, FileJson, Layers, Trash2, Upload } from 'lucide-react'
+import { cn } from '@/core/lib/cn'
 import { Button } from '@/shared/ui/button'
 import { Modal } from '@/shared/ui/modal'
+import { useEnvironmentsStore } from '@/features/environments'
 import { importService } from '../composition'
-import { ImportFailure, type ImportPlan } from '../domain/import-plan'
+import type { ImportBundle, ImportProgress } from '../application/import-service'
+import type { ConflictChoice, ImportWarning } from '../domain/import-plan'
+import type { ExistingEnvironment } from '../domain/import-sink'
 import { useT } from '@/app/providers/i18n-provider'
 
 interface Props {
@@ -15,47 +19,126 @@ interface Props {
   onImported: () => void
 }
 
+const EMPTY: ImportBundle = { collections: [], environments: [], failures: [] }
+
+function Warnings({ warnings }: { warnings: ImportWarning[] }) {
+  const t = useT()
+  if (warnings.length === 0) return null
+
+  return (
+    <div className="mt-2 rounded-md border border-status-redirect/40 bg-status-redirect/10 p-2.5">
+      <div className="flex items-center gap-2">
+        <AlertTriangle className="size-3.5 shrink-0 text-status-redirect" />
+        <p className="text-[11px] font-medium text-status-redirect">{t('import.warnings')}</p>
+      </div>
+      <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-5">
+        {warnings.map((warning, index) => (
+          <li key={`${warning.key}:${index}`} className="text-[11px] text-muted-foreground">
+            {t(warning.key as never, warning.params)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export function ImportDialog({ workspaceId, teams, open, onClose, onImported }: Props) {
   const t = useT()
   const navigate = useNavigate()
   const fileInput = useRef<HTMLInputElement>(null)
 
-  const [plan, setPlan] = useState<ImportPlan | null>(null)
+  const [bundle, setBundle] = useState<ImportBundle>(EMPTY)
+  const [conflicts, setConflicts] = useState<Record<string, ExistingEnvironment>>({})
+  const [choices, setChoices] = useState<Record<string, ConflictChoice>>({})
   const [teamId, setTeamId] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [reading, setReading] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const [progress, setProgress] = useState<ImportProgress | null>(null)
+
+  const hasContent = bundle.collections.length > 0 || bundle.environments.length > 0
 
   const reset = () => {
-    setPlan(null)
+    setBundle(EMPTY)
+    setConflicts({})
+    setChoices({})
     setError(null)
     setPending(false)
+    setReading(false)
+    setDragging(false)
+    setProgress(null)
   }
 
-  const read = async (file: File) => {
+  const close = () => {
+    reset()
+    onClose()
+  }
+
+  const read = async (files: File[]) => {
+    if (files.length === 0) return
     setError(null)
+    setReading(true)
     try {
-      setPlan(importService.preview(await file.text()))
-    } catch (failure) {
-      setPlan(null)
-      setError(
-        failure instanceof ImportFailure ? t(failure.message as never) : t('import.readFailed'),
+      const sources = await Promise.all(
+        files.map(async (file) => ({ name: file.name, text: await file.text() })),
       )
+      const added = await importService.read(sources)
+      const merged: ImportBundle = {
+        collections: [...bundle.collections, ...added.collections],
+        environments: [...bundle.environments, ...added.environments],
+        failures: added.failures,
+      }
+      setBundle(merged)
+
+      const found = await importService
+        .conflicts(
+          workspaceId,
+          merged.environments.map((item) => item.environment),
+        )
+        .catch(() => ({}))
+      setConflicts(found)
+      setChoices((current) => {
+        const next: Record<string, ConflictChoice> = {}
+        for (const id of Object.keys(found)) next[id] = current[id] ?? 'both'
+        return next
+      })
+    } catch {
+      setError(t('import.readFailed'))
+    } finally {
+      setReading(false)
     }
   }
 
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setDragging(false)
+    void read(Array.from(event.dataTransfer.files))
+  }
+
   const apply = async () => {
-    if (!plan) return
+    if (!hasContent) return
     setPending(true)
     setError(null)
     try {
-      const outcome = await importService.apply(workspaceId, teamId || null, plan)
+      const outcome = await importService.apply(workspaceId, bundle, {
+        teamId: teamId || null,
+        choices,
+        onProgress: setProgress,
+      })
+      if (outcome.environments.created + outcome.environments.overwritten > 0) {
+        void useEnvironmentsStore.getState().load(workspaceId)
+      }
       onImported()
+      const collectionId = outcome.collectionId
       reset()
       onClose()
-      void navigate({
-        to: '/workspace/$workspaceId/collection/$collectionId',
-        params: { workspaceId, collectionId: outcome.collectionId },
-      })
+      if (collectionId) {
+        void navigate({
+          to: '/workspace/$workspaceId/collection/$collectionId',
+          params: { workspaceId, collectionId },
+        })
+      }
     } catch (failure) {
       setPending(false)
       setError(failure instanceof Error ? failure.message : t('import.failed'))
@@ -63,32 +146,52 @@ export function ImportDialog({ workspaceId, teams, open, onClose, onImported }: 
   }
 
   return (
-    <Modal
-      open={open}
-      title={t('import.title')}
-      description={t('import.hint')}
-      onClose={() => {
-        reset()
-        onClose()
-      }}
-    >
+    <Modal open={open} size="lg" title={t('import.title')} description={t('import.hint')} onClose={close}>
       <div className="flex max-h-[70vh] flex-col gap-3 overflow-auto">
         <input
           ref={fileInput}
           type="file"
+          multiple
           accept="application/json,.json"
           className="hidden"
           onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) void read(file)
+            void read(Array.from(event.target.files ?? []))
             event.target.value = ''
           }}
         />
 
-        <Button variant="outline" size="lg" block onClick={() => fileInput.current?.click()}>
-          <Upload className="size-3.5" />
-          {plan ? t('import.pickAnother') : t('import.pickFile')}
-        </Button>
+        <div
+          onDragEnter={(event) => {
+            event.preventDefault()
+            setDragging(true)
+          }}
+          onDragOver={(event) => {
+            event.preventDefault()
+            event.dataTransfer.dropEffect = 'copy'
+          }}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
+          }}
+          onDrop={onDrop}
+          className={cn(
+            'flex flex-col items-center gap-2 rounded-md border border-dashed px-4 py-6 text-center transition',
+            dragging ? 'border-primary bg-primary/10' : 'border-border bg-card',
+          )}
+        >
+          <Upload className={cn('size-5', dragging ? 'text-primary' : 'text-muted-foreground')} />
+          <p className="text-xs font-medium">
+            {dragging ? t('import.dropActive') : t('import.drop')}
+          </p>
+          <p className="text-[11px] text-muted-foreground">{t('import.dropHint')}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            loading={reading}
+            onClick={() => fileInput.current?.click()}
+          >
+            {hasContent ? t('import.pickMore') : t('import.pickFile')}
+          </Button>
+        </div>
 
         {error && (
           <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2">
@@ -96,73 +199,130 @@ export function ImportDialog({ workspaceId, teams, open, onClose, onImported }: 
           </div>
         )}
 
-        {plan && (
-          <>
-            <div className="rounded-md border border-border p-3">
+        {bundle.failures.map((failure, index) => (
+          <div
+            key={`${failure.fileName}:${index}`}
+            className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2"
+          >
+            <p className="text-[11px] text-destructive">
+              <span className="font-medium">{failure.fileName}</span>: {t(failure.error as never)}
+            </p>
+          </div>
+        ))}
+
+        {bundle.collections.map(({ fileName, plan }, index) => (
+          <div key={`${fileName}:${index}`} className="rounded-md border border-border p-3">
+            <div className="flex items-start gap-2">
+              <FileJson className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium">{plan.collection.name}</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {t('import.summary', {
+                    folders: plan.folders.length,
+                    endpoints: plan.endpoints.length,
+                    variables: plan.collection.variables.length,
+                  })}
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {plan.stats.preScripts + plan.stats.postScripts > 0
+                    ? t('import.scripts', {
+                        total: plan.stats.preScripts + plan.stats.postScripts,
+                        pre: plan.stats.preScripts,
+                        post: plan.stats.postScripts,
+                        endpoints: plan.stats.endpointsWithScripts,
+                      })
+                    : t('import.noScripts')}
+                </p>
+                <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{fileName}</p>
+              </div>
+            </div>
+            <Warnings warnings={plan.warnings} />
+          </div>
+        ))}
+
+        {bundle.environments.map(({ fileName, environment }, index) => {
+          const conflict = conflicts[environment.id]
+          return (
+            <div key={`${fileName}:${index}`} className="rounded-md border border-border p-3">
               <div className="flex items-start gap-2">
-                <FileJson className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-medium">{plan.collection.name}</p>
+                <Layers className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-medium">{environment.name}</p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {t('import.summary', { folders: plan.folders.length, endpoints: plan.endpoints.length, variables: plan.collection.variables.length })}
+                    {t('import.envSummary', { variables: environment.variables.length })}
+                    {environment.scope === 'globals' ? ` · ${t('import.envGlobals')}` : ''}
                   </p>
+                  <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{fileName}</p>
                 </div>
               </div>
-            </div>
 
-            {plan.warnings.length > 0 && (
-              <div className="rounded-md border border-status-redirect/40 bg-status-redirect/10 p-3">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="size-3.5 shrink-0 text-status-redirect" />
-                  <p className="text-[11px] font-medium text-status-redirect">
-                    {t('import.warnings')}
-                  </p>
+              {conflict && (
+                <div className="mt-2 flex flex-col gap-1">
+                  <label className="text-[11px] text-status-redirect">
+                    {t('import.envConflict', { name: conflict.name })}
+                  </label>
+                  <select
+                    value={choices[environment.id] ?? 'both'}
+                    onChange={(event) =>
+                      setChoices((current) => ({
+                        ...current,
+                        [environment.id]: event.target.value as ConflictChoice,
+                      }))
+                    }
+                    className="rounded-md border border-border bg-card px-3 py-1.5 text-xs outline-none focus:ring-1 focus:ring-ring"
+                  >
+                    <option value="both">{t('import.envKeepBoth')}</option>
+                    <option value="overwrite">{t('import.envOverwrite')}</option>
+                  </select>
                 </div>
-                <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
-                  {plan.warnings.map((warning, index) => (
-                    <li
-                      key={`${warning.key}:${index}`}
-                      className="text-[11px] text-muted-foreground"
-                    >
-                      {t(warning.key as never, warning.params)}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+              )}
 
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium">{t('common.team')}</label>
-              <select
-                value={teamId}
-                onChange={(event) => setTeamId(event.target.value)}
-                className="rounded-md border border-border bg-card px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-ring"
-              >
-                <option value="">{t('workspace.unassigned')}</option>
-                {teams.map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.name}
-                  </option>
-                ))}
-              </select>
+              <Warnings warnings={environment.warnings} />
             </div>
-          </>
+          )
+        })}
+
+        {bundle.collections.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-medium">{t('common.team')}</label>
+            <select
+              value={teamId}
+              onChange={(event) => setTeamId(event.target.value)}
+              className="rounded-md border border-border bg-card px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-ring"
+            >
+              <option value="">{t('workspace.unassigned')}</option>
+              {teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name}
+                </option>
+              ))}
+            </select>
+          </div>
         )}
 
-        <div className="flex justify-end gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              reset()
-              onClose()
-            }}
-          >
-            {t('common.cancel')}
-          </Button>
-          <Button size="sm" loading={pending} disabled={!plan} onClick={() => void apply()}>
-            {t('import.action')}
-          </Button>
+        {progress && pending && (
+          <p className="text-[11px] text-muted-foreground">
+            {t('import.progress', { done: progress.done, total: progress.total })}
+          </p>
+        )}
+
+        <div className="flex justify-between gap-2">
+          <div>
+            {hasContent && !pending && (
+              <Button variant="ghost" size="sm" onClick={reset}>
+                <Trash2 className="size-3.5" />
+                {t('import.clear')}
+              </Button>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button variant="ghost" size="sm" onClick={close}>
+              {t('common.cancel')}
+            </Button>
+            <Button size="sm" loading={pending} disabled={!hasContent} onClick={() => void apply()}>
+              {t('import.action')}
+            </Button>
+          </div>
         </div>
       </div>
     </Modal>

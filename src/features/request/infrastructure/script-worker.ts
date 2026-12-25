@@ -52,13 +52,14 @@ scope.onmessage = async (event: MessageEvent<ScriptInput>) => {
   const sandbox = createScriptSandbox(input)
 
   try {
-    const run = new AsyncFunction('af', 'pm', 'console', input.code)
-    await run(sandbox.af, sandbox.pm, sandbox.console)
+    const run = new AsyncFunction('af', 'pm', 'postman', 'require', 'console', input.code)
+    await run(sandbox.af, sandbox.pm, sandbox.postman, sandbox.require, sandbox.console)
     scope.postMessage({
       logs: sandbox.logs,
       variables: sandbox.variables(),
       error: null,
       timedOut: false,
+      request: sandbox.patch(),
     })
   } catch (error) {
     scope.postMessage({
@@ -66,6 +67,7 @@ scope.onmessage = async (event: MessageEvent<ScriptInput>) => {
       variables: sandbox.variables(),
       error: error instanceof Error ? error.message : String(error),
       timedOut: false,
+      request: sandbox.patch(),
     })
   }
 }

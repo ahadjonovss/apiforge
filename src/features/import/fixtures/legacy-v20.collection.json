@@ -1,0 +1,32 @@
+{
+  "variables": [],
+  "info": {
+    "name": "Legacy host",
+    "_postman_id": "11111111-2222-3333-4444-555555555555",
+    "description": { "content": "Old collection", "type": "text/plain" },
+    "schema": "https://schema.getpostman.com/json/collection/v2.0.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Ping",
+      "request": {
+        "url": {
+          "protocol": "http",
+          "host": ["localhost"],
+          "port": "8099",
+          "path": ["v1", "health"]
+        },
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }]
+      },
+      "response": []
+    },
+    {
+      "name": "Host and port variables",
+      "request": {
+        "url": "{{host}}:{{port}}/status",
+        "method": "GET"
+      }
+    }
+  ]
+}

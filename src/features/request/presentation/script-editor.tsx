@@ -11,6 +11,19 @@ const TOKEN_SNIPPET = `if (af.response.ok) {
   if (data.access_token) af.vars.set('token', data.access_token)
 }`
 
+const PRE_SNIPPET = `const stamp = Date.now().toString()
+af.vars.set('stamp', stamp)
+pm.request.headers.upsert({ key: 'X-Request-Time', value: stamp })`
+
+const PRE_API_LINES = [
+  "af.vars.get('base') · af.vars.set('token', value)",
+  'af.request.method · .url · .headers · .body',
+  'pm.request.headers.add({ key, value }) · .upsert · .remove(name) · .get(name)',
+  'pm.request.url.update(url) · .addQueryParams([{ key, value }]) · pm.request.method = "POST"',
+  'pm.request.body.update(text) · pm.request.body.raw = text',
+  'console.log(value)',
+]
+
 const API_LINES = [
   'af.response.status · .ok · .body · .json() · .header(name) · .durationMs',
   'af.request.method · .url',
@@ -29,16 +42,19 @@ const PM_LINES = [
 export function ScriptEditor({
   value,
   onChange,
+  phase = 'post',
 }: {
   value: string
   onChange: (value: string) => void
+  phase?: 'pre' | 'post'
 }) {
   const t = useT()
   const { resolved } = useTheme()
   const code = value ?? ''
+  const snippet = phase === 'pre' ? PRE_SNIPPET : TOKEN_SNIPPET
+  const apiLines = phase === 'pre' ? PRE_API_LINES : API_LINES
 
-  const insertSnippet = () =>
-    onChange(code.trim() ? `${code.trimEnd()}\n\n${TOKEN_SNIPPET}` : TOKEN_SNIPPET)
+  const insertSnippet = () => onChange(code.trim() ? `${code.trimEnd()}\n\n${snippet}` : snippet)
 
   return (
     <div className="flex flex-col gap-3 p-4">
@@ -49,7 +65,7 @@ export function ScriptEditor({
           extensions={[javascript()]}
           theme={resolved === 'dark' ? oneDark : 'light'}
           minHeight="180px"
-          placeholder={TOKEN_SNIPPET}
+          placeholder={snippet}
           className="text-xs"
           basicSetup={{ lineNumbers: true, foldGutter: true }}
         />
@@ -64,13 +80,13 @@ export function ScriptEditor({
 
       <div className="rounded-md border border-dashed border-border p-3">
         <p className="mb-1.5 text-[11px] font-medium">{t('script.apiTitle')}</p>
-        {API_LINES.map((line) => (
+        {apiLines.map((line) => (
           <p key={line} className="font-mono text-[10px] leading-5 text-muted-foreground">
             {line}
           </p>
         ))}
         <p className="mt-2.5 mb-1.5 text-[11px] font-medium">{t('script.pmTitle')}</p>
-        {PM_LINES.map((line) => (
+        {(phase === 'pre' ? PM_LINES.slice(0, 2) : PM_LINES).map((line) => (
           <p key={line} className="font-mono text-[10px] leading-5 text-muted-foreground">
             {line}
           </p>

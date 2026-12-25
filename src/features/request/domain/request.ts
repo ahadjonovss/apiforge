@@ -58,6 +58,7 @@ export interface RequestDef {
   responseDocs: ResponseDoc[]
   captures: CaptureRule[]
   script: string
+  preScript?: string
   method: HttpMethod
   url: string
   params: KeyValue[]

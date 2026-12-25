@@ -12,16 +12,43 @@ export interface ScriptVariable {
   target: VariableSource
 }
 
+export type ScriptPhase = 'prerequest' | 'test'
+
+export interface HeaderOp {
+  op: 'set' | 'remove'
+  key: string
+  value: string
+}
+
+export interface RequestPatch {
+  method?: HttpMethod
+  url?: string
+  headers: HeaderOp[]
+  params: { key: string; value: string }[]
+  body?: string
+}
+
+export interface ScriptRequestView {
+  name: string
+  method: HttpMethod
+  url: string
+  headers: Record<string, string>
+  body: string
+}
+
+export interface ScriptResponseView {
+  status: number
+  statusText: string
+  headers: Record<string, string>
+  body: string
+  durationMs: number
+}
+
 export interface ScriptInput {
   code: string
-  request: { method: HttpMethod; url: string }
-  response: {
-    status: number
-    statusText: string
-    headers: Record<string, string>
-    body: string
-    durationMs: number
-  }
+  phase: ScriptPhase
+  request: ScriptRequestView
+  response: ScriptResponseView | null
   variables: VariableScope
   environmentActive: boolean
 }
@@ -31,6 +58,7 @@ export interface ScriptOutcome {
   variables: ScriptVariable[]
   error: string | null
   timedOut: boolean
+  request?: RequestPatch | null
 }
 
 export interface ScriptRunner {

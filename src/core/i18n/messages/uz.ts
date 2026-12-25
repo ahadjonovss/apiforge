@@ -297,6 +297,11 @@ export const uz = {
   'request.capture': 'Capture',
   'request.script': 'Skript',
   'request.responses': 'Javoblar',
+  'request.scriptPre': 'Oldin',
+  'request.scriptPost': 'Keyin',
+  'request.scriptPreTitle': "So'rovdan oldingi skript",
+  'request.scriptPreHint':
+    "Faqat shu endpoint uchun. So'rov yig'ilishidan oldin ishlaydi: o'zgaruvchilar shu so'rovga ham qo'llanadi, pm.request orqali sarlavha, URL va body'ni o'zgartirish mumkin. Xato bo'lsa so'rov yuborilmaydi.",
   'request.scriptTitle': 'Javobdan keyingi skript',
   'request.scriptHint':
     "Faqat shu endpoint uchun. Ish maydoni skriptidan keyin ishlaydi; bir xil o'zgaruvchi yozilsa shu yerdagisi g'olib. Muhit faol bo'lsa af.vars.set muhitga yozadi.",
@@ -475,6 +480,10 @@ export const uz = {
   'error.msg.proxyDown': "So'rov proxy'ga ham yetib bormadi ({ms}ms)",
   'error.hint.proxyDown': '`npm run dev` ishlab turibdimi tekshiring.',
   'error.title.invalid': "So'rov noto'g'ri",
+  'error.title.preScript': "So'rovdan oldingi skript xato berdi",
+  'error.msg.preScript': 'Skript xatosi: {error}',
+  'error.msg.preScriptTimeout': "Skript 2 soniyada tugamadi va to'xtatildi",
+  'error.hint.preScript': "So'rov yuborilmadi. Skriptni tuzating va qayta urinib ko'ring.",
   'error.title.urlEmpty': 'URL kiritilmagan',
   'error.msg.urlEmpty': "So'rov manzili bo'sh",
   'error.hint.urlEmpty': "Manzil yozing yoki to'plam sozlamalarida base URL belgilang.",
@@ -484,7 +493,7 @@ export const uz = {
   'error.title.failed': "So'rov bajarilmadi",
 
   'import.title': "Postman'dan import",
-  'import.hint': 'Collection v2.1 JSON faylini tanlang',
+  'import.hint': 'Collection (v2.0/v2.1) va environment JSON fayllarini tanlang yoki shu yerga tashlang',
   'import.pickFile': 'Fayl tanlash',
   'import.pickAnother': 'Boshqa fayl tanlash',
   'import.summary': '{folders} papka · {endpoints} endpoint · {variables} o‘zgaruvchi',
@@ -495,22 +504,62 @@ export const uz = {
   'import.error.notJson': 'Fayl JSON emas yoki buzilgan',
   'import.error.notCollection': "Bu Postman collection fayliga o'xshamaydi (info bo'limi yo'q)",
   'import.error.empty': "Collection bo'sh — ko'chiradigan narsa topilmadi",
+  'import.drop': 'Faylni shu yerga tashlang yoki tanlang',
+  'import.dropActive': "Qo'yib yuboring — fayllar o'qiladi",
+  'import.dropHint': 'Bir vaqtda bir nechta fayl: collection va environment. Turi fayl mazmuniga qarab aniqlanadi.',
+  'import.pickMore': 'Yana fayl tanlash',
+  'import.clear': 'Tozalash',
+  'import.scripts': "{total} ta skript ko'chirildi (so'rovdan oldin: {pre}, javobdan keyin: {post}) · {endpoints} ta endpointda",
+  'import.noScripts': "Skriptlar yo'q",
+  'import.envSummary': "{variables} ta o'zgaruvchi",
+  'import.envGlobals': 'Postman globals',
+  'import.envConflict': '«{name}» nomli environment allaqachon bor',
+  'import.envKeepBoth': "Ikkalasini saqlash (yangisiga qo'shimcha qo'shiladi)",
+  'import.envOverwrite': 'Mavjudini almashtirish',
+  'import.progress': 'Yozilmoqda: {done} / {total}',
+  'import.error.v1': "Bu Postman collection v1 formati — uni Postman'da v2.1 ga qayta eksport qiling",
+  'import.error.notEnvironment': "Bu Postman environment fayliga o'xshamaydi (values ro'yxati yo'q)",
+  'import.error.emptyEnvironment': "Environment'da bitta ham o'zgaruvchi yo'q",
+  'import.error.unknownFile': 'Fayl turi aniqlanmadi: na Postman collection, na environment',
   'import.warn.schema': 'Collection formati v2.x emas — ba’zi maydonlar tushib qolishi mumkin',
-  'import.warn.collectionScripts': "Collection darajasidagi skriptlar ko'chirilmadi",
-  'import.warn.folderScripts':
-    "«{names}» papkasidagi skriptlar ko'chirilmadi — agar ular token yoki o'zgaruvchi o'rnatgan bo'lsa, qiymatni qo'lda kiriting",
-  'import.warn.requestScripts':
-    "{count} ta so'rovdagi pre-request/test skriptlari ko'chirilmadi",
-  'import.warn.method': "«{name}»: {method} metodi qo'llab-quvvatlanmaydi, GET qilib olindi",
+  'import.warn.method':
+    "{count} ta so'rov ({names}): metod qo'llab-quvvatlanmaydi, GET qilib olindi",
   'import.warn.authUnsupported':
-    "«{name}»: {type} auth qo'llab-quvvatlanmaydi, o'tkazib yuborildi",
-  'import.warn.authUnknown': "«{name}»: notanish auth turi «{type}», o'tkazib yuborildi",
+    "{count} ta joy ({names}): {type} auth qo'llab-quvvatlanmaydi, o'tkazib yuborildi",
+  'import.warn.authUnknown':
+    "{count} ta joy ({names}): notanish auth turi «{type}», o'tkazib yuborildi",
+  'import.warn.oauth2Token':
+    "{count} ta joy ({names}): OAuth 2.0 dagi tayyor access token Bearer sifatida olindi — token olish oqimi (flow) ko'chirilmaydi, muddati tugasa yangilang",
+  'import.warn.folderAuth':
+    "{count} ta papkada auth bor ({names}) — u shu papkadagi so'rovlarga nusxalandi",
   'import.warn.formDataFiles':
-    "«{name}»: form-data ichidagi {count} ta fayl maydoni ko'chirilmadi",
-  'import.warn.graphql': "«{name}»: GraphQL body JSON ko'rinishiga o'girildi",
-  'import.warn.fileBody': "«{name}»: fayl body'si ko'chirilmadi",
-  'import.warn.bodyMode': "«{name}»: «{mode}» body turi qo'llab-quvvatlanmaydi",
-  'import.warn.skipped': "«{name}» na papka, na so'rov — o'tkazib yuborildi",
+    "{count} ta so'rov ({names}): form-data fayl maydonlari saqlandi, lekin faylni qayta tanlash kerak",
+  'import.warn.graphql':
+    "{count} ta so'rov ({names}): GraphQL body JSON ko'rinishiga o'girildi",
+  'import.warn.graphqlVariables':
+    "{count} ta so'rov ({names}): GraphQL variables yaroqsiz JSON, bo'sh qoldirildi",
+  'import.warn.fileBody':
+    "{count} ta so'rov ({names}): fayl body'si saqlandi, lekin faylni qayta tanlash kerak",
+  'import.warn.bodyMode':
+    "{count} ta so'rov ({names}): «{mode}» body turi qo'llab-quvvatlanmaydi",
+  'import.warn.skipped':
+    "{count} ta element ({names}) na papka, na so'rov — o'tkazib yuborildi",
+  'import.warn.pathVariable':
+    "{count} ta so'rov ({names}): yo'ldagi :o'zgaruvchi qiymatsiz qoldi — APIForge ularni almashtirmaydi",
+  'import.warn.folderDescriptions':
+    "{count} ta papka tavsifi ({names}) ko'chirilmadi — papkada hujjat maydoni yo'q",
+  'import.warn.scriptApi':
+    "{api} qo'llab-quvvatlanmaydi — ishlatilgan joylar ({count}): {names}",
+  'import.warn.dynamicVariables':
+    "Postman dinamik o'zgaruvchilari qo'llab-quvvatlanmaydi va matn holida yuboriladi: {names}",
+  'import.warn.duplicateVariables':
+    '«{owner}»: takroriy nomlar ({count}: {names}) — oxirgisi olindi',
+  'import.warn.emptyVariables':
+    "«{owner}»: {count} ta o'zgaruvchi bo'sh ({names}) — Postman secret qiymatlarni eksport qilmaydi, qo'lda kiriting",
+  'import.warn.variableDescriptions':
+    "«{owner}»: {count} ta o'zgaruvchi tavsifi ko'chirilmadi",
+  'import.warn.globals':
+    "Postman globals environment sifatida import qilindi — kerak bo'lsa faollashtiring",
   'import.warn.baseUrl':
     "Barcha so'rovlar «{{{variable}}}» bilan boshlangani uchun u base URL sifatida ajratildi — qiymatini sozlamalardagi o'zgaruvchilardan bering",
 
