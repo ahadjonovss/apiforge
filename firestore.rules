@@ -60,12 +60,26 @@ service cloud.firestore {
         && (col.get('visibility', 'all') != 'restricted' || collectionRole(workspaceId, col) >= 1);
     }
 
+    function isStrict(data) {
+      return data.get('permissions', 'legacy') == 'strict';
+    }
+
+    function strictWorkspace(workspaceId) {
+      return isStrict(workspaceOf(workspaceId).data);
+    }
+
     function canEditCollection(workspaceId, col) {
-      return isMemberOf(workspaceId) && collectionRole(workspaceId, col) >= 2;
+      return isMemberOf(workspaceId)
+        && (!isStrict(col) || collectionRole(workspaceId, col) >= 2);
     }
 
     function canAdminCollection(workspaceId, col) {
-      return isMemberOf(workspaceId) && collectionRole(workspaceId, col) >= 3;
+      return isMemberOf(workspaceId)
+        && (isStrict(col) ? collectionRole(workspaceId, col) >= 3 : isAdminOf(workspaceId));
+    }
+
+    function guardedFieldsUnchanged(before, after) {
+      return !after.diff(before).affectedKeys().hasAny(['access', 'accessIndex', 'permissions']);
     }
 
     function editorFieldsOnly(before, after) {
@@ -94,6 +108,10 @@ service cloud.firestore {
         && (
           request.resource.data.get('script', '') == resource.data.get('script', '')
           || isAdminOf(workspaceId)
+        )
+        && (
+          request.resource.data.get('permissions', 'legacy') == resource.data.get('permissions', 'legacy')
+          || isAdminOf(workspaceId)
         );
       allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
 
@@ -120,7 +138,8 @@ service cloud.firestore {
 
       match /environments/{environmentId} {
         allow read: if isMemberOf(workspaceId);
-        allow write: if isAdminOf(workspaceId);
+        allow write: if isMemberOf(workspaceId)
+          && (!strictWorkspace(workspaceId) || isAdminOf(workspaceId));
       }
 
       match /collections/{collectionId} {
@@ -129,9 +148,16 @@ service cloud.firestore {
         allow create: if isMemberOf(workspaceId);
         allow update: if isMemberOf(workspaceId)
           && (
-            editorFieldsOnly(resource.data, request.resource.data)
-              ? canEditCollection(workspaceId, resource.data)
-              : canAdminCollection(workspaceId, resource.data)
+            isStrict(resource.data)
+              ? (
+                editorFieldsOnly(resource.data, request.resource.data)
+                  ? collectionRole(workspaceId, resource.data) >= 2
+                  : collectionRole(workspaceId, resource.data) >= 3
+              )
+              : (
+                guardedFieldsUnchanged(resource.data, request.resource.data)
+                || isAdminOf(workspaceId)
+              )
           );
         allow delete: if canAdminCollection(workspaceId, resource.data);
 

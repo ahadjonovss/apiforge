@@ -74,12 +74,15 @@ export async function createEnv(): Promise<RulesTestEnvironment> {
   })
 }
 
-export async function seed(env: RulesTestEnvironment) {
+export type Mode = 'strict' | 'legacy'
+
+export async function seed(env: RulesTestEnvironment, mode: Mode = 'strict') {
+  const flag = mode === 'strict' ? { permissions: 'strict' } : {}
   await env.clearFirestore()
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore()
     const memberIds = [...Object.keys(USERS)]
-    await setDoc(doc(db, 'workspaces', WS), { name: 'WS', ownerId: 'owner', memberIds })
+    await setDoc(doc(db, 'workspaces', WS), { name: 'WS', ownerId: 'owner', memberIds, ...flag })
 
     for (const [uid, spec] of Object.entries(USERS)) {
       const teams = 'teams' in spec ? spec.teams : []
@@ -99,10 +102,10 @@ export async function seed(env: RulesTestEnvironment) {
       'team:t-admins': grant('admin'),
       'team:t-backend': grant('editor'),
     }
-    await setDoc(doc(db, 'workspaces', WS, 'collections', OPEN_COLLECTION), collectionDoc(accessA))
+    await setDoc(doc(db, 'workspaces', WS, 'collections', OPEN_COLLECTION), collectionDoc(accessA, flag))
 
     const accessB: Record<string, Grant> = { 'user:adminUser': grant('viewer') }
-    await setDoc(doc(db, 'workspaces', WS, 'collections', OTHER_COLLECTION), collectionDoc(accessB))
+    await setDoc(doc(db, 'workspaces', WS, 'collections', OTHER_COLLECTION), collectionDoc(accessB, flag))
 
     for (const cid of [OPEN_COLLECTION, OTHER_COLLECTION]) {
       await setDoc(doc(db, 'workspaces', WS, 'collections', cid, 'folders', 'f1'), {

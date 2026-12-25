@@ -192,6 +192,26 @@ Yig'ma indeks: `collections/{id}.accessIndex` (`viewer|editor|admin` → `user:<
 imkonini beradi. Klient ularni `access` va jamoa a'zoligi bilan birga yangilaydi; eski
 hujjatlarni owner/admin ochganda o'zi to'ldiradi.
 
+### Qat'iy rejim (strict) va xavfsiz yoqish
+
+Qoidalardagi rol tekshiruvlari faqat `permissions == 'strict'` bo'lgan hujjatda ishlaydi.
+Maydon yo'q bo'lsa eski xatti-harakat saqlanadi (ish maydoni a'zosi yozadi).
+
+- Kolleksiya hujjatidagi `permissions: 'strict'`: papka, so'rov, o'zgaruvchi, sozlama va
+  `access` uchun viewer/editor/admin roli tekshiriladi.
+- Ish maydoni hujjatidagi `permissions: 'strict'`: `environments` ga faqat owner/admin yozadi.
+- `permissions`, `accessIndex` va `access` ni faqat owner/admin o'zgartiradi (strict
+  kolleksiyada — uning admini).
+
+Yoqishdan oldin quruq yurgizish (faqat o'qiydi):
+
+```bash
+FIRESTORE_ACCESS_TOKEN=$(gcloud auth print-access-token) \
+  npm run permissions:dry-run -- --project apiforge-dev --workspace <id> [--collection <id>]
+```
+
+Emulyatorga qarshi: `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`.
+
 ## Vercel'ga deploy
 
 ```

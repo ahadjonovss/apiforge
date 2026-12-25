@@ -15,7 +15,8 @@
     "deploy:dev": "npm run build:dev && firebase deploy -P dev --only hosting,firestore:rules",
     "deploy:prod": "npm run build && firebase deploy -P prod --only hosting,firestore:rules",
     "test:rules": "vitest run --config vitest.rules.config.ts",
-    "test:rules:emulated": "firebase emulators:exec --config firebase.rules-test.json --only firestore --project demo-rules-test \"npm run test:rules\""
+    "test:rules:emulated": "firebase emulators:exec --config firebase.rules-test.json --only firestore --project demo-rules-test \"npm run test:rules\"",
+    "permissions:dry-run": "node scripts/permissions-dry-run.mjs"
   },
   "dependencies": {
     "@codemirror/lang-html": "^6.4.12",

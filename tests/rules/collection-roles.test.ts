@@ -71,7 +71,7 @@ function verdict(allowed: boolean, promise: Promise<unknown>) {
   return allowed ? assertSucceeds(promise) : assertFails(promise)
 }
 
-describe.each(ROWS)('роль: $actor', (row) => {
+describe.each(ROWS)('strict, роль: $actor', (row) => {
   const db = () => dbOf(row.actor)
 
   test('читает коллекцию', () =>
@@ -130,7 +130,7 @@ describe.each(ROWS)('роль: $actor', (row) => {
 
   test('создаёт коллекцию', () => {
     const isMember = row.actor !== 'outsider' && row.actor !== 'anon'
-    return verdict(isMember, setDoc(doc(db(), ...col('fresh')), collectionDoc({ [`user:${row.actor}`]: grant('admin') })))
+    return verdict(isMember, setDoc(doc(db(), ...col('fresh')), collectionDoc({ [`user:${row.actor}`]: grant('admin') }, { permissions: 'strict' })))
   })
 })
 
@@ -138,7 +138,7 @@ describe('создатель коллекции', () => {
   test('участник создаёт коллекцию и получает на неё admin', async () => {
     const db = dbOf('plain')
     const access = { 'user:plain': grant('admin') }
-    await assertSucceeds(setDoc(doc(db, ...col('mine')), collectionDoc(access)))
+    await assertSucceeds(setDoc(doc(db, ...col('mine')), collectionDoc(access, { permissions: 'strict' })))
     await assertSucceeds(setDoc(doc(db, ...col('mine'), 'endpoints', 'e'), { name: 'n', url: '' }))
     await assertSucceeds(updateDoc(doc(db, ...col('mine')), { baseUrl: 'https://x.test' }))
     await assertSucceeds(deleteDoc(doc(db, ...col('mine'))))
@@ -146,7 +146,7 @@ describe('создатель коллекции', () => {
 
   test('участник создаёт коллекцию без доступа: пишет в неё нельзя', async () => {
     const db = dbOf('plain')
-    await assertSucceeds(setDoc(doc(db, ...col('bare')), collectionDoc({})))
+    await assertSucceeds(setDoc(doc(db, ...col('bare')), collectionDoc({}, { permissions: 'strict' })))
     await assertFails(setDoc(doc(db, ...col('bare'), 'endpoints', 'e'), { name: 'n', url: '' }))
   })
 })
