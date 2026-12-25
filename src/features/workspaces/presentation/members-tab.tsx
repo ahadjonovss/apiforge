@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Mail, Search } from 'lucide-react'
+import { Search, UserPlus } from 'lucide-react'
+import { AddMemberDialog } from './add-member-dialog'
 import { Button } from '@/shared/ui/button'
 import { ActionMenu } from '@/shared/ui/action-menu'
 import { UserAvatar } from '@/shared/ui/avatar'
@@ -19,16 +20,13 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
   const t = useT()
   const members = useWorkspacesStore((state) => state.members)
   const teams = useWorkspacesStore((state) => state.teams)
-  const pending = useWorkspacesStore((state) => state.pending)
   const error = useWorkspacesStore((state) => state.error)
-  const addMember = useWorkspacesStore((state) => state.addMember)
   const changeMemberRole = useWorkspacesStore((state) => state.changeMemberRole)
   const actions = useWorkspaceActions(workspaceId)
 
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
-  const [email, setEmail] = useState('')
-  const [role, setRole] = useState<'admin' | 'member'>('member')
+  const [inviting, setInviting] = useState(false)
 
   const visible = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -38,12 +36,6 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
         (!needle || `${member.displayName ?? ''} ${member.email}`.toLowerCase().includes(needle)),
     )
   }, [members, search, filter])
-
-  const invite = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (!email.trim()) return
-    if (await addMember(workspaceId, email.trim(), role)) setEmail('')
-  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -67,36 +59,13 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
             { value: 'member', label: t('members.members') },
           ]}
         />
+        {actions.manages && (
+          <Button size="sm" className="ml-auto" onClick={() => setInviting(true)}>
+            <UserPlus className="size-3.5" />
+            {t('workspace.invite')}
+          </Button>
+        )}
       </div>
-
-      {actions.manages && (
-      <form
-        onSubmit={invite}
-        className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3"
-      >
-        <span className={cn('flex size-8 items-center justify-center rounded-lg', entityTone('emerald').soft)}>
-          <Mail className="size-4" />
-        </span>
-        <input
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          placeholder={t('members.inviteHint')}
-          className="min-w-48 flex-1 rounded-md border border-border bg-card px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-ring"
-        />
-        <select
-          value={role}
-          onChange={(event) => setRole(event.target.value as 'admin' | 'member')}
-          className="rounded-md border border-border bg-card px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-ring"
-        >
-          <option value="member">{t('role.member')}</option>
-          <option value="admin">{t('role.admin')}</option>
-        </select>
-        <Button type="submit" size="sm" loading={pending} disabled={!email.trim()}>
-          {t('common.add')}
-        </Button>
-      </form>
-      )}
 
       <DataErrorNote error={error} />
 
@@ -190,6 +159,11 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
           )
         })}
       </div>
+      <AddMemberDialog
+        workspaceId={workspaceId}
+        open={inviting}
+        onClose={() => setInviting(false)}
+      />
       {actions.overlays}
     </div>
   )

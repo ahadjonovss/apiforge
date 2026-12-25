@@ -98,12 +98,6 @@ export function WorkspaceDocs({
             <FileText className="size-6 text-muted-foreground/40" />
             <p className="text-xs font-medium">{t('workspace.docsEmpty')}</p>
             <p className="text-[11px] text-muted-foreground">{t('workspace.docsEmptyHint')}</p>
-            {canEdit && (
-              <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                <Pencil className="size-3.5" />
-                {t('collection.startWriting')}
-              </Button>
-            )}
           </div>
         )}
       </div>

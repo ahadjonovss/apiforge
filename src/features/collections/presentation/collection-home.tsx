@@ -58,7 +58,7 @@ export function CollectionHome({
   }
 
   return (
-    <div className="h-full overflow-auto">
+    <div className="h-full overflow-auto [scrollbar-gutter:stable]">
       <div className="mx-auto flex max-w-4xl flex-col gap-5 p-8">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">

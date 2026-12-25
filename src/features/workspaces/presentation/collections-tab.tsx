@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Plus, Search, Upload } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
+import { ActionMenu } from '@/shared/ui/action-menu'
 import { Button } from '@/shared/ui/button'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
 import { ImportDialog } from '@/features/import/presentation/import-dialog'
@@ -43,14 +44,13 @@ export function CollectionsTab({ workspaceId }: { workspaceId: string }) {
         </label>
         {actions.manages && (
           <div className="flex items-center gap-1">
-            <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>
-              <Upload className="size-3.5" />
-              {t('workspace.fromPostman')}
-            </Button>
             <Button size="sm" onClick={() => setAdding(true)}>
               <Plus className="size-3.5" />
               {t('workspace.newCollection')}
             </Button>
+            <ActionMenu
+              items={[{ label: t('workspace.fromPostman'), onSelect: () => setImporting(true) }]}
+            />
           </div>
         )}
       </div>

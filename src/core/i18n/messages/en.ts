@@ -533,7 +533,7 @@ export const en: typeof uz = {
   'wtab.members': "Members",
   'wtab.docs': "Documentation",
   'workspace.invite': "Invite",
-  'workspace.edit': "Edit",
+  'workspace.edit': "Edit workspace",
   'workspace.label': "Workspace",
   'workspace.ownerChip': "Owner · {name}",
   'workspace.createdChip': "Created {date}",

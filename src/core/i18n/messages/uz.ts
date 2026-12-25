@@ -534,7 +534,7 @@ export const uz = {
   'wtab.members': "A'zolar",
   'wtab.docs': "Hujjatlar",
   'workspace.invite': "Taklif qilish",
-  'workspace.edit': "Tahrirlash",
+  'workspace.edit': "Maydonni tahrirlash",
   'workspace.label': "Ish maydoni",
   'workspace.ownerChip': "Ega · {name}",
   'workspace.createdChip': "Yaratilgan {date}",

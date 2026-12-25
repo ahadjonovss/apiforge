@@ -98,17 +98,17 @@ function IdentityCard() {
         )}
 
         <dl className="mt-4 grid w-full gap-2 text-xs">
-          <div className="flex justify-between gap-2">
+          <div className="flex min-w-0 justify-between gap-3">
             <dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t('profile.userId')}</dt>
             <dd className="min-w-0 truncate font-mono text-[11px]">{user.id}</dd>
           </div>
-          <div className="flex justify-between gap-2">
+          <div className="flex min-w-0 justify-between gap-3">
             <dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t('profile.createdAt')}</dt>
-            <dd>{formatDateTime(user.createdAt)}</dd>
+            <dd className="whitespace-nowrap">{formatDateTime(user.createdAt)}</dd>
           </div>
-          <div className="flex justify-between gap-2">
+          <div className="flex min-w-0 justify-between gap-3">
             <dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t('profile.lastSignIn')}</dt>
-            <dd>{formatDateTime(user.lastSignInAt)}</dd>
+            <dd className="whitespace-nowrap">{formatDateTime(user.lastSignInAt)}</dd>
           </div>
         </dl>
       </div>
@@ -363,7 +363,7 @@ export function ProfilePage() {
   ]
 
   return (
-    <div className="h-full overflow-auto">
+    <div className="h-full overflow-auto [scrollbar-gutter:stable]">
       <div className="mx-auto flex max-w-5xl flex-col gap-5 px-6 py-6">
         <Link
           to="/workspaces"
@@ -373,8 +373,8 @@ export function ProfilePage() {
           {t('profile.backToWorkbench')}
         </Link>
 
-        <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-          <div className="flex flex-col gap-3">
+        <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-3">
             <IdentityCard />
             <Button
               className="w-fit"

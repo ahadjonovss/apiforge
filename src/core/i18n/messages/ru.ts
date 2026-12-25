@@ -533,7 +533,7 @@ export const ru: typeof uz = {
   'wtab.members': "Участники",
   'wtab.docs': "Документация",
   'workspace.invite': "Пригласить",
-  'workspace.edit': "Редактировать",
+  'workspace.edit': "Изменить пространство",
   'workspace.label': "Рабочее пространство",
   'workspace.ownerChip': "Владелец · {name}",
   'workspace.createdChip': "Создано {date}",

@@ -1,18 +1,15 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { BookOpen, Pencil, Plus, Upload } from 'lucide-react'
-import { Button } from '@/shared/ui/button'
+import { BookOpen, FolderOpen, UserIcon, Users, Zap } from 'lucide-react'
 import { UserAvatar } from '@/shared/ui/avatar'
 import { ActionMenu } from '@/shared/ui/action-menu'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
-import { ImportDialog } from '@/features/import/presentation/import-dialog'
 import { CollectionCard } from './collection-card'
-import { CollectionFormDialog } from './collection-form-dialog'
 import { RoleBadge } from './role-badge'
 import { TeamCard } from './team-card'
 import { TeamFormDialog } from './team-form-dialog'
 import { TeamMembersDialog } from './team-members-dialog'
-import { WorkspaceFormDialog } from './workspace-form-dialog'
+import { StatCard } from './workspace-stat-card'
 import { useWorkspaceActions } from './use-workspace-actions'
 import { useWorkspacesStore } from './workspaces-store'
 import type { Team } from '../domain/team'
@@ -41,37 +38,37 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
 
   const collections = useCollectionsStore((state) => state.collections)
   const endpointCounts = useCollectionsStore((state) => state.endpointCounts)
-  const loadCollections = useCollectionsStore((state) => state.loadCollections)
   const actions = useWorkspaceActions(workspaceId)
 
-  const [addingCollection, setAddingCollection] = useState(false)
-  const [importing, setImporting] = useState(false)
   const [teamDialog, setTeamDialog] = useState<{ team?: Team } | null>(null)
   const [membersOf, setMembersOf] = useState<Team | null>(null)
-  const [editing, setEditing] = useState(false)
 
   if (!current) return null
 
+  const endpointTotal = Object.values(endpointCounts).reduce((sum, count) => sum + count, 0)
   const shownCollections = collections.slice(0, 4)
   const shownTeams = teams.slice(0, 4)
 
   return (
+    <div className="flex flex-col gap-6">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard icon={FolderOpen} color="blue" value={collections.length} label={t('stat.collections')} />
+        <StatCard icon={Users} color="violet" value={teams.length} label={t('stat.teams')} />
+        <StatCard icon={UserIcon} color="emerald" value={members.length} label={t('stat.members')} />
+        <StatCard icon={Zap} color="amber" value={endpointTotal} label={t('stat.endpoints')} />
+      </div>
+
     <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
       <div className="flex min-w-0 flex-col gap-8">
         <section className="flex flex-col gap-3">
           <SectionHeader title={t('workspace.collections')}>
-            {actions.manages && (
-              <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>
-                <Upload className="size-3.5" />
-                {t('workspace.fromPostman')}
-              </Button>
-            )}
-            {actions.manages && (
-              <Button size="sm" variant="outline" onClick={() => setAddingCollection(true)}>
-                <Plus className="size-3.5" />
-                {t('workspace.collection')}
-              </Button>
-            )}
+            <Link
+              to="/workspace/$workspaceId/collections"
+              params={{ workspaceId }}
+              className="text-xs text-muted-foreground transition hover:text-foreground"
+            >
+              {t('common.viewAllShort')}
+            </Link>
           </SectionHeader>
 
           {collections.length === 0 ? (
@@ -94,35 +91,17 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
             </div>
           )}
 
-          {collections.length > shownCollections.length && (
-            <Link
-              to="/workspace/$workspaceId/collections"
-              params={{ workspaceId }}
-              className="text-xs text-primary hover:underline"
-            >
-              {t('common.viewAll', { count: collections.length })}
-            </Link>
-          )}
-
-          {actions.manages && (
-            <button
-              type="button"
-              onClick={() => setAddingCollection(true)}
-              className="rounded-xl border border-dashed border-border py-3 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
-            >
-              + {t('workspace.newOrImport')}
-            </button>
-          )}
         </section>
 
         <section className="flex flex-col gap-3">
           <SectionHeader title={t('workspace.teams')}>
-            {actions.manages && (
-              <Button size="sm" variant="outline" onClick={() => setTeamDialog({})}>
-                <Plus className="size-3.5" />
-                {t('common.team')}
-              </Button>
-            )}
+            <Link
+              to="/workspace/$workspaceId/teams"
+              params={{ workspaceId }}
+              className="text-xs text-muted-foreground transition hover:text-foreground"
+            >
+              {t('common.viewAllShort')}
+            </Link>
           </SectionHeader>
 
           {teams.length === 0 ? (
@@ -147,15 +126,6 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
             </div>
           )}
 
-          {teams.length > shownTeams.length && (
-            <Link
-              to="/workspace/$workspaceId/teams"
-              params={{ workspaceId }}
-              className="text-xs text-primary hover:underline"
-            >
-              {t('common.viewAll', { count: teams.length })}
-            </Link>
-          )}
         </section>
       </div>
 
@@ -222,20 +192,9 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
             {current.description || t('workspace.aboutEmpty')}
           </p>
-          {actions.manages && (
-            <Button className="mt-3" variant="outline" size="sm" onClick={() => setEditing(true)}>
-              <Pencil className="size-3.5" />
-              {current.description ? t('common.edit') : t('collection.startWriting')}
-            </Button>
-          )}
         </section>
       </aside>
 
-      <CollectionFormDialog
-        workspaceId={workspaceId}
-        open={addingCollection}
-        onClose={() => setAddingCollection(false)}
-      />
       <TeamFormDialog
         workspaceId={workspaceId}
         team={teamDialog?.team}
@@ -248,14 +207,7 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
         onClose={() => setMembersOf(null)}
       />
       {actions.overlays}
-      <WorkspaceFormDialog open={editing} workspace={current} onClose={() => setEditing(false)} />
-      <ImportDialog
-        workspaceId={workspaceId}
-        teams={teams}
-        open={importing}
-        onClose={() => setImporting(false)}
-        onImported={() => void loadCollections(workspaceId)}
-      />
+    </div>
     </div>
   )
 }

@@ -38,7 +38,7 @@ export function HomePage() {
   }, [workspaces, search])
 
   return (
-    <div className="h-full overflow-auto">
+    <div className="h-full overflow-auto [scrollbar-gutter:stable]">
       <div className="mx-auto flex max-w-5xl flex-col gap-5 px-6 py-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
