@@ -299,6 +299,11 @@ export const en: typeof uz = {
   'request.capture': 'Capture',
   'request.script': 'Script',
   'request.responses': 'Responses',
+  'request.scriptPre': 'Pre-request',
+  'request.scriptPost': 'Post-response',
+  'request.scriptPreTitle': 'Pre-request script',
+  'request.scriptPreHint':
+    'This endpoint only. Runs before the request is built: variables apply to this very request, and pm.request can change headers, URL and body. If the script fails, the request is not sent.',
   'request.scriptTitle': 'Post-response script',
   'request.scriptHint':
     'For this endpoint only. Runs after the workspace script; on a name clash this one wins. With an environment active, af.vars.set writes to the environment.',
@@ -476,6 +481,10 @@ export const en: typeof uz = {
   'error.msg.proxyDown': 'The request did not even reach the proxy ({ms}ms)',
   'error.hint.proxyDown': 'Check that `npm run dev` is running.',
   'error.title.invalid': 'Invalid request',
+  'error.title.preScript': 'The pre-request script failed',
+  'error.msg.preScript': 'Script error: {error}',
+  'error.msg.preScriptTimeout': 'The script did not finish in 2 seconds and was stopped',
+  'error.hint.preScript': 'The request was not sent. Fix the script and try again.',
   'error.title.urlEmpty': 'No URL',
   'error.msg.urlEmpty': 'The request address is empty',
   'error.hint.urlEmpty': 'Type an address, or set a base URL in the collection settings.',
@@ -485,7 +494,7 @@ export const en: typeof uz = {
   'error.title.failed': 'The request failed',
 
   'import.title': 'Import from Postman',
-  'import.hint': 'Choose a Collection v2.1 JSON file',
+  'import.hint': 'Choose or drop Postman collection (v2.0/v2.1) and environment JSON files here',
   'import.pickFile': 'Choose a file',
   'import.pickAnother': 'Choose another file',
   'import.summary': '{folders} folders · {endpoints} endpoints · {variables} variables',
@@ -496,21 +505,62 @@ export const en: typeof uz = {
   'import.error.notJson': 'The file is not JSON, or it is corrupted',
   'import.error.notCollection': 'This does not look like a Postman collection (no info section)',
   'import.error.empty': 'The collection is empty — nothing to import',
+  'import.drop': 'Drop a file here or choose one',
+  'import.dropActive': 'Release to read the files',
+  'import.dropHint': 'Several files at once: a collection and an environment. The type is detected from the content, not the name.',
+  'import.pickMore': 'Add files',
+  'import.clear': 'Clear',
+  'import.scripts': '{total} scripts imported (pre-request: {pre}, post-response: {post}) · {endpoints} endpoints with scripts',
+  'import.noScripts': 'No scripts',
+  'import.envSummary': '{variables} variables',
+  'import.envGlobals': 'Postman globals',
+  'import.envConflict': 'An environment named «{name}» already exists',
+  'import.envKeepBoth': 'Keep both (the new one gets a suffix)',
+  'import.envOverwrite': 'Overwrite the existing one',
+  'import.progress': 'Written: {done} of {total}',
+  'import.error.v1': 'This is a Postman collection v1 — export it again as v2.1',
+  'import.error.notEnvironment': 'This does not look like a Postman environment (no values list)',
+  'import.error.emptyEnvironment': 'The environment has no variables',
+  'import.error.unknownFile': 'Could not tell what this file is: neither a Postman collection nor an environment',
   'import.warn.schema': 'The collection format is not v2.x — some fields may be dropped',
-  'import.warn.collectionScripts': 'Collection-level scripts were not imported',
-  'import.warn.folderScripts':
-    'Scripts in the «{names}» folders were not imported — if they set a token or a variable, enter the value by hand',
-  'import.warn.requestScripts':
-    'Pre-request/test scripts in {count} requests were not imported',
-  'import.warn.method': '«{name}»: the {method} method is not supported, GET was used',
-  'import.warn.authUnsupported': '«{name}»: {type} auth is not supported, skipped',
-  'import.warn.authUnknown': '«{name}»: unknown auth type «{type}», skipped',
+  'import.warn.method':
+    '{count} requests ({names}): method not supported, GET was used',
+  'import.warn.authUnsupported':
+    '{count} places ({names}): {type} auth is not supported, skipped',
+  'import.warn.authUnknown':
+    '{count} places ({names}): unknown auth type «{type}», skipped',
+  'import.warn.oauth2Token':
+    '{count} places ({names}): the ready-made OAuth 2.0 access token was used as Bearer; the token flow is not imported, refresh the token by hand when it expires',
+  'import.warn.folderAuth':
+    'Auth set on {count} folders ({names}) — copied into the requests of those folders',
   'import.warn.formDataFiles':
-    '«{name}»: {count} file fields inside form-data were not imported',
-  'import.warn.graphql': '«{name}»: the GraphQL body was converted to JSON',
-  'import.warn.fileBody': '«{name}»: the file body was not imported',
-  'import.warn.bodyMode': '«{name}»: the «{mode}» body type is not supported',
-  'import.warn.skipped': '«{name}» is neither a folder nor a request — skipped',
+    '{count} requests ({names}): form-data file fields kept, but the file must be chosen again',
+  'import.warn.graphql':
+    '{count} requests ({names}): the GraphQL body was converted to JSON',
+  'import.warn.graphqlVariables':
+    '{count} requests ({names}): GraphQL variables are not valid JSON, left empty',
+  'import.warn.fileBody':
+    '{count} requests ({names}): the file body is kept, but the file must be chosen again',
+  'import.warn.bodyMode':
+    '{count} requests ({names}): the «{mode}» body type is not supported',
+  'import.warn.skipped':
+    '{count} items ({names}) are neither a folder nor a request — skipped',
+  'import.warn.pathVariable':
+    '{count} requests ({names}): path variables :name were left without a value — APIForge does not substitute them',
+  'import.warn.folderDescriptions':
+    '{count} folder descriptions were not imported ({names}) — folders have no docs field',
+  'import.warn.scriptApi':
+    '{api} is not supported — used in scripts ({count}): {names}',
+  'import.warn.dynamicVariables':
+    'Postman dynamic variables are not supported and will be sent as text: {names}',
+  'import.warn.duplicateVariables':
+    '«{owner}»: duplicate names ({count}: {names}) — the last one was kept',
+  'import.warn.emptyVariables':
+    '«{owner}»: {count} variables are empty ({names}) — Postman does not export secret values, enter them by hand',
+  'import.warn.variableDescriptions':
+    '«{owner}»: {count} variable descriptions were not imported',
+  'import.warn.globals':
+    'Postman globals were imported as an environment — activate it if needed',
   'import.warn.baseUrl':
     'Every request starts with «{{{variable}}}», so it was promoted to the base URL — set its value in the settings variables',
 

@@ -1,0 +1,239 @@
+{
+  "info": {
+    "_postman_id": "0b4f5a52-3c1a-4f6e-9a77-1f6c0d6f2a10",
+    "name": "Shop API",
+    "description": "Internal shop backend.\nSecond line of docs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": ["pm.variables.set('stamp', Date.now().toString())"]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": ["pm.test('not a server error', function () {", "  pm.expect(pm.response.code).to.be.below(500)", "})"]
+      }
+    }
+  ],
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8099/v1", "type": "string" },
+    { "key": "token", "value": "", "type": "secret" },
+    { "key": "api_root", "value": "{{base_url}}/api", "type": "default", "description": "root" },
+    { "key": "legacy", "value": "old", "disabled": true },
+    { "key": "legacy", "value": "new" },
+    { "key": "", "value": "ignored" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Authentication endpoints",
+      "auth": {
+        "type": "basic",
+        "basic": [
+          { "key": "username", "value": "{{login}}" },
+          { "key": "password", "value": "{{password}}" }
+        ]
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "exec": ["console.log('folder pre')"] }
+        },
+        {
+          "listen": "test",
+          "script": { "exec": ["console.log('folder test')"] }
+        }
+      ],
+      "item": [
+        {
+          "name": "Send OTP",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": { "exec": ["pm.variables.set('phone', '998901234567')"] }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const body = pm.response.json()",
+                  "pm.environment.set('otp_id', body.otp_id || 'none')",
+                  "pm.sendRequest('https://example.com/log', function () {})"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Debug", "value": "1", "disabled": true, "description": "debug only" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phone\": \"{{phone}}\", \"stamp\": \"{{stamp}}\", \"id\": \"{{$guid}}\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/send-otp?lang=uz&debug=1",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "send-otp"],
+              "query": [
+                { "key": "lang", "value": "uz" },
+                { "key": "debug", "value": "1", "disabled": true }
+              ]
+            },
+            "description": "Sends an OTP code"
+          },
+          "response": [
+            {
+              "name": "Sent",
+              "originalRequest": { "method": "POST", "url": "{{base_url}}/auth/send-otp" },
+              "status": "OK",
+              "code": 200,
+              "header": [],
+              "body": "{\"sent\": true}"
+            },
+            {
+              "name": "Too many",
+              "status": "Too Many Requests",
+              "code": 429,
+              "body": "{\"error\": \"rate_limited\"}"
+            }
+          ]
+        },
+        {
+          "name": "Profiles",
+          "item": [
+            {
+              "name": "Admin",
+              "item": [
+                {
+                  "name": "Deep request",
+                  "event": [
+                    {
+                      "listen": "prerequest",
+                      "script": { "exec": ["console.log('deep pre')"] }
+                    }
+                  ],
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{base_url}}/profiles/:id/admin",
+                      "host": ["{{base_url}}"],
+                      "path": ["profiles", ":id", "admin"],
+                      "variable": [{ "key": "id", "value": "42" }]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "List users",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/users?page={{page}}&size=10"
+          }
+        },
+        {
+          "name": "Create user",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "name", "value": "Aziz", "type": "text" },
+                { "key": "avatar", "type": "file", "src": "/Users/aziz/Desktop/me.png" },
+                { "key": "skipped", "value": "x", "type": "text", "disabled": true }
+              ]
+            },
+            "url": { "raw": "{{base_url}}/users", "host": ["{{base_url}}"], "path": ["users"] }
+          }
+        },
+        {
+          "name": "Search",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "graphql",
+              "graphql": {
+                "query": "query { users { id } }",
+                "variables": "{ not json"
+              }
+            },
+            "url": "{{base_url}}/graphql"
+          }
+        },
+        {
+          "name": "Upload binary",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "body": { "mode": "file", "file": { "src": "C:\\temp\\payload.bin" } },
+            "url": "{{base_url}}/upload"
+          }
+        },
+        {
+          "name": "Form login",
+          "request": {
+            "auth": {
+              "type": "oauth2",
+              "oauth2": [
+                { "key": "accessToken", "value": "ya29.token", "type": "string" },
+                { "key": "addTokenTo", "value": "header", "type": "string" }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "grant_type", "value": "password" },
+                { "key": "scope", "value": "read", "disabled": true }
+              ]
+            },
+            "url": "{{base_url}}/oauth/token"
+          }
+        },
+        {
+          "name": "Signed",
+          "request": {
+            "auth": {
+              "type": "awsv4",
+              "awsv4": [{ "key": "accessKey", "value": "AKIA" }]
+            },
+            "method": "DELETE",
+            "header": "X-Legacy: yes\nX-Other: no",
+            "url": "{{base_url}}/signed"
+          }
+        },
+        {
+          "name": "",
+          "request": { "method": "TRACE", "url": { "raw": "https://api.example.com/trace" } }
+        }
+      ]
+    }
+  ]
+}

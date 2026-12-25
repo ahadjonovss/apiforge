@@ -53,6 +53,7 @@ export function RequestPanel({
   const t = useT()
   const [section, setSection] = useState<Section>(() => openingSection(tab.request.method))
   const [openedId, setOpenedId] = useState(tab.id)
+  const [scriptPhase, setScriptPhase] = useState<'pre' | 'post'>('post')
   const patchRequest = useTabsStore((state) => state.patchRequest)
   const send = useTabsStore((state) => state.send)
   const { resolved } = useTheme()
@@ -80,7 +81,7 @@ export function RequestPanel({
     Capture: request.captures.filter(
       (rule) => rule.enabled && rule.target.trim() !== '' && rule.path.trim() !== '',
     ).length,
-    Script: request.script.trim() !== '',
+    Script: request.script.trim() !== '' || (request.preScript ?? '').trim() !== '',
   }
 
   return (
@@ -278,15 +279,43 @@ export function RequestPanel({
 
         {section === 'Script' && (
           <>
-            <div className="px-4 pt-4">
-              <h3 className="text-xs font-semibold">{t('request.scriptTitle')}</h3>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {t('request.scriptHint')}
-              </p>
+            <div className="flex flex-col gap-2 px-4 pt-4">
+              <div className="flex items-center gap-1">
+                {(['pre', 'post'] as const).map((phase) => (
+                  <button
+                    key={phase}
+                    type="button"
+                    onClick={() => setScriptPhase(phase)}
+                    className={cn(
+                      'flex items-center gap-1.5 rounded px-2 py-1 text-[11px] font-medium transition',
+                      scriptPhase === phase
+                        ? 'bg-accent text-foreground'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {t(phase === 'pre' ? 'request.scriptPre' : 'request.scriptPost')}
+                    {(phase === 'pre' ? request.preScript : request.script)?.trim() && (
+                      <span className="size-1.5 rounded-full bg-primary" />
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div>
+                <h3 className="text-xs font-semibold">
+                  {t(scriptPhase === 'pre' ? 'request.scriptPreTitle' : 'request.scriptTitle')}
+                </h3>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {t(scriptPhase === 'pre' ? 'request.scriptPreHint' : 'request.scriptHint')}
+                </p>
+              </div>
             </div>
             <ScriptEditor
-              value={request.script}
-              onChange={(script) => patchRequest(tab.id, { script })}
+              key={scriptPhase}
+              phase={scriptPhase}
+              value={scriptPhase === 'pre' ? (request.preScript ?? '') : request.script}
+              onChange={(code) =>
+                patchRequest(tab.id, scriptPhase === 'pre' ? { preScript: code } : { script: code })
+              }
             />
           </>
         )}

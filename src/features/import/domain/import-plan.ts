@@ -37,6 +37,8 @@ export interface PlannedEndpoint {
   headers: KeyValue[]
   body: RequestBody
   auth: AuthConfig
+  preScript: string
+  script: string
 }
 
 export interface ImportWarning {
@@ -44,12 +46,35 @@ export interface ImportWarning {
   params?: Record<string, string | number>
 }
 
+export interface ImportStats {
+  preScripts: number
+  postScripts: number
+  endpointsWithScripts: number
+}
+
 export interface ImportPlan {
   collection: PlannedCollection
   folders: PlannedFolder[]
   endpoints: PlannedEndpoint[]
   warnings: ImportWarning[]
+  stats: ImportStats
 }
+
+export type EnvironmentScope = 'environment' | 'globals'
+
+export interface PlannedEnvironment {
+  id: string
+  name: string
+  scope: EnvironmentScope
+  variables: EnvVariable[]
+  warnings: ImportWarning[]
+}
+
+export type ImportedFile =
+  | { kind: 'collection'; plan: ImportPlan }
+  | { kind: 'environment'; environment: PlannedEnvironment }
+
+export type ConflictChoice = 'overwrite' | 'both'
 
 export class ImportFailure extends Error {
   constructor(message: string) {

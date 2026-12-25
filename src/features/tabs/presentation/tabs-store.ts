@@ -9,6 +9,7 @@ import {
 import type { RequestDef, RequestError } from '@/features/request'
 import type { InheritedConfig } from '@/features/request/domain/request'
 import { applyCaptures } from '@/features/request/application/apply-captures'
+import { applyRequestPatch } from '@/features/request/application/apply-request-patch'
 import { mergeScriptOutcomes } from '@/features/request/application/run-script'
 import type { Tab } from '../domain/tab'
 
@@ -123,22 +124,57 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     patchTab({ isSending: true, error: null })
 
     try {
-      const response = await sendRequest(tab.request, {
+      const baseScope = tab.inherited?.variables ?? {}
+      const environmentActive = Boolean(tab.inherited?.environmentName)
+
+      const preScript = await runScript(tab.request.preScript ?? '', tab.request, null, {
+        variables: baseScope,
+        environmentActive,
+        inherited: tab.inherited ?? undefined,
+        phase: 'prerequest',
+      })
+
+      if (preScript && (preScript.error || preScript.timedOut)) {
+        const failed = [...preScript.variables]
+        patchTab({
+          response: null,
+          isSending: false,
+          captures: failed.length > 0 ? failed : null,
+          captureMisses: [],
+          script: preScript,
+          error: {
+            kind: 'invalid',
+            title: 'error.title.preScript',
+            message: preScript.timedOut ? 'error.msg.preScriptTimeout' : 'error.msg.preScript',
+            hint: 'error.hint.preScript',
+            params: { error: preScript.error ?? '' },
+          },
+        })
+        return
+      }
+
+      const preVariables = Object.fromEntries(
+        (preScript?.variables ?? []).map((item) => [item.key, item.value]),
+      )
+      const scope = { ...baseScope, ...preVariables }
+      const outgoing = applyRequestPatch(tab.request, preScript?.request)
+
+      const response = await sendRequest(outgoing, {
         inherited: tab.inherited ?? undefined,
         files: tab.files,
+        scope,
       })
-      const scope = tab.inherited?.variables ?? {}
-      const environmentActive = Boolean(tab.inherited?.environmentName)
 
       const outcome = applyCaptures(tab.request.captures ?? [], response, environmentActive)
 
       const workspaceScript = await runScript(
         tab.inherited?.script ?? '',
-        tab.request,
+        outgoing,
         response,
-        { variables: scope, environmentActive },
+        { variables: scope, environmentActive, inherited: tab.inherited ?? undefined },
       )
-      const endpointScript = await runScript(tab.request.script, tab.request, response, {
+      const endpointScript = await runScript(tab.request.script, outgoing, response, {
+        inherited: tab.inherited ?? undefined,
         variables: {
           ...scope,
           ...Object.fromEntries(
@@ -147,7 +183,7 @@ export const useTabsStore = create<TabsState>((set, get) => ({
         },
         environmentActive,
       })
-      const script = mergeScriptOutcomes(workspaceScript, endpointScript)
+      const script = mergeScriptOutcomes(preScript, workspaceScript, endpointScript)
 
       const captured = [...outcome.captured, ...(script?.variables ?? [])]
       patchTab({

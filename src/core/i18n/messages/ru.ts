@@ -299,6 +299,11 @@ export const ru: typeof uz = {
   'request.capture': 'Capture',
   'request.script': 'Скрипт',
   'request.responses': 'Ответы',
+  'request.scriptPre': 'До запроса',
+  'request.scriptPost': 'После ответа',
+  'request.scriptPreTitle': 'Скрипт до запроса',
+  'request.scriptPreHint':
+    'Только для этого эндпоинта. Выполняется перед сборкой запроса: переменные действуют уже в этом запросе, через pm.request можно менять заголовки, URL и тело. Если скрипт упал, запрос не отправляется.',
   'request.scriptTitle': 'Скрипт после ответа',
   'request.scriptHint':
     'Только для этого эндпоинта. Выполняется после скрипта пространства; при совпадении имён побеждает этот. Если окружение активно, af.vars.set пишет в окружение.',
@@ -476,6 +481,10 @@ export const ru: typeof uz = {
   'error.msg.proxyDown': 'Запрос не дошёл даже до прокси ({ms}мс)',
   'error.hint.proxyDown': 'Проверьте, запущен ли `npm run dev`.',
   'error.title.invalid': 'Некорректный запрос',
+  'error.title.preScript': 'Скрипт до запроса завершился ошибкой',
+  'error.msg.preScript': 'Ошибка скрипта: {error}',
+  'error.msg.preScriptTimeout': 'Скрипт не завершился за 2 секунды и был остановлен',
+  'error.hint.preScript': 'Запрос не отправлен. Исправьте скрипт и повторите.',
   'error.title.urlEmpty': 'URL не указан',
   'error.msg.urlEmpty': 'Адрес запроса пуст',
   'error.hint.urlEmpty': 'Введите адрес или задайте base URL в настройках коллекции.',
@@ -485,7 +494,7 @@ export const ru: typeof uz = {
   'error.title.failed': 'Запрос не выполнен',
 
   'import.title': 'Импорт из Postman',
-  'import.hint': 'Выберите JSON файл Collection v2.1',
+  'import.hint': 'Выберите или перетащите сюда JSON-файлы коллекции (v2.0/v2.1) и окружения Postman',
   'import.pickFile': 'Выбрать файл',
   'import.pickAnother': 'Выбрать другой файл',
   'import.summary': '{folders} папок · {endpoints} эндпоинтов · {variables} переменных',
@@ -496,21 +505,62 @@ export const ru: typeof uz = {
   'import.error.notJson': 'Файл не является JSON или повреждён',
   'import.error.notCollection': 'Это не похоже на файл коллекции Postman (нет раздела info)',
   'import.error.empty': 'Коллекция пуста — переносить нечего',
+  'import.drop': 'Перетащите файл сюда или выберите',
+  'import.dropActive': 'Отпустите — файлы будут прочитаны',
+  'import.dropHint': 'Можно сразу несколько файлов: коллекцию и окружение. Тип определяется по содержимому, не по имени.',
+  'import.pickMore': 'Добавить файлы',
+  'import.clear': 'Очистить',
+  'import.scripts': 'Перенесено скриптов: {total} (до запроса: {pre}, после ответа: {post}) · эндпоинтов со скриптами: {endpoints}',
+  'import.noScripts': 'Скриптов нет',
+  'import.envSummary': '{variables} переменных',
+  'import.envGlobals': 'глобальные переменные Postman',
+  'import.envConflict': 'Окружение «{name}» уже есть',
+  'import.envKeepBoth': 'Оставить оба (новому добавится суффикс)',
+  'import.envOverwrite': 'Перезаписать существующее',
+  'import.progress': 'Записано: {done} из {total}',
+  'import.error.v1': 'Это коллекция Postman формата v1 — экспортируйте её заново как v2.1',
+  'import.error.notEnvironment': 'Это не похоже на окружение Postman (нет списка values)',
+  'import.error.emptyEnvironment': 'В окружении нет ни одной переменной',
+  'import.error.unknownFile': 'Не удалось определить тип файла: это не коллекция и не окружение Postman',
   'import.warn.schema': 'Формат коллекции не v2.x — часть полей может потеряться',
-  'import.warn.collectionScripts': 'Скрипты уровня коллекции не перенесены',
-  'import.warn.folderScripts':
-    'Скрипты в папках «{names}» не перенесены — если они задавали токен или переменную, введите значение вручную',
-  'import.warn.requestScripts':
-    'Pre-request/test скрипты в {count} запросах не перенесены',
-  'import.warn.method': '«{name}»: метод {method} не поддерживается, взят GET',
-  'import.warn.authUnsupported': '«{name}»: auth {type} не поддерживается, пропущен',
-  'import.warn.authUnknown': '«{name}»: неизвестный тип auth «{type}», пропущен',
+  'import.warn.method':
+    'Запросов: {count} ({names}) — метод не поддерживается, взят GET',
+  'import.warn.authUnsupported':
+    'Мест: {count} ({names}) — auth {type} не поддерживается, пропущен',
+  'import.warn.authUnknown':
+    'Мест: {count} ({names}) — неизвестный тип auth «{type}», пропущен',
+  'import.warn.oauth2Token':
+    'Мест: {count} ({names}) — готовый access token из OAuth 2.0 взят как Bearer; получение токена (flow) не переносится, при истечении обновите его вручную',
+  'import.warn.folderAuth':
+    'Auth задан в папках: {count} ({names}) — он скопирован в запросы этих папок',
   'import.warn.formDataFiles':
-    '«{name}»: {count} файловых полей в form-data не перенесены',
-  'import.warn.graphql': '«{name}»: тело GraphQL преобразовано в JSON',
-  'import.warn.fileBody': '«{name}»: файловое тело запроса не перенесено',
-  'import.warn.bodyMode': '«{name}»: тип тела «{mode}» не поддерживается',
-  'import.warn.skipped': '«{name}» — ни папка, ни запрос, пропущено',
+    'Запросов: {count} ({names}) — файловые поля form-data сохранены, но файл нужно выбрать заново',
+  'import.warn.graphql':
+    'Запросов: {count} ({names}) — тело GraphQL преобразовано в JSON',
+  'import.warn.graphqlVariables':
+    'Запросов: {count} ({names}) — variables в GraphQL не валидный JSON, оставлены пустыми',
+  'import.warn.fileBody':
+    'Запросов: {count} ({names}) — файловое тело сохранено, но файл нужно выбрать заново',
+  'import.warn.bodyMode':
+    'Запросов: {count} ({names}) — тип тела «{mode}» не поддерживается',
+  'import.warn.skipped':
+    'Элементов: {count} ({names}) — ни папка, ни запрос, пропущено',
+  'import.warn.pathVariable':
+    'Запросов: {count} ({names}) — path-переменные :name остались без значения, APIForge их не подставляет',
+  'import.warn.folderDescriptions':
+    'Описания папок не перенесены: {count} ({names}) — у папки нет поля документации',
+  'import.warn.scriptApi':
+    '{api} не поддерживается — встречается в скриптах ({count}): {names}',
+  'import.warn.dynamicVariables':
+    'Динамические переменные Postman не поддерживаются и уйдут как есть: {names}',
+  'import.warn.duplicateVariables':
+    '«{owner}»: повторяющиеся имена ({count}: {names}) — взято последнее',
+  'import.warn.emptyVariables':
+    '«{owner}»: пустых переменных {count} ({names}) — Postman не экспортирует значения secret, введите их вручную',
+  'import.warn.variableDescriptions':
+    '«{owner}»: описания переменных не перенесены ({count})',
+  'import.warn.globals':
+    'Глобальные переменные Postman импортированы как окружение — при необходимости активируйте его',
   'import.warn.baseUrl':
     'Все запросы начинаются с «{{{variable}}}», поэтому он вынесен в base URL — задайте значение в переменных настроек',
 
