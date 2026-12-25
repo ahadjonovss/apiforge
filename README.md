@@ -172,6 +172,26 @@ Hali yo'q:
 - Hosting deploy (`npm run deploy:dev` tayyor, hali ishlatilmagan)
 - cURL import/export
 
+## Testlar (Firestore qoidalari)
+
+Rollar `firestore.rules` da tekshiriladi, testlar `tests/rules/` da (vitest +
+`@firebase/rules-unit-testing`). Emulyator Java 21 talab qiladi. Alohida konfig
+(`firebase.rules-test.json`: Firestore 8180, hub 4480) ishlatiladi, shuning uchun
+`npm run emulators` bilan to'qnashmaydi.
+
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21 PATH=/opt/homebrew/opt/openjdk@21/bin:$PATH
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8180 npm run test:rules:emulated
+```
+
+`npm run test:rules` emulyator allaqachon ishlayotgan bo'lsa, faqat vitest'ni ishga tushiradi
+(`FIRESTORE_EMULATOR_HOST` kerak).
+
+Yig'ma indeks: `collections/{id}.accessIndex` (`viewer|editor|admin` → `user:<uid>` va
+`team:<id>` kalitlari) va `members/{uid}.teamKeys` qoidalarga rolni sikl yozmasdan hisoblash
+imkonini beradi. Klient ularni `access` va jamoa a'zoligi bilan birga yangilaydi; eski
+hujjatlarni owner/admin ochganda o'zi to'ldiradi.
+
 ## Vercel'ga deploy
 
 ```

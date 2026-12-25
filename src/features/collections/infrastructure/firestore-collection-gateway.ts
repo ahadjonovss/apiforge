@@ -1,14 +1,15 @@
 import {
   collection,
   deleteDoc,
-  deleteField,
   doc,
-  FieldPath,
   getDoc,
   getDocs,
+  runTransaction,
   setDoc,
   updateDoc,
+  writeBatch,
   type DocumentData,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore'
 import { db } from '@/core/config/firebase'
 import { toDataFailure } from '@/core/domain/data-error'
@@ -16,7 +17,7 @@ import { newId } from '@/core/lib/id'
 import { stripUndefined } from '@/core/lib/plain'
 import { createRequest } from '@/features/request/application/request-factory'
 import type { RequestDef } from '@/features/request/domain/request'
-import type { AccessGrant } from '../domain/access'
+import { buildAccessIndex, sameAccessIndex, type AccessGrant } from '../domain/access'
 import type { ApiCollection } from '../domain/collection'
 import type { Folder } from '../domain/folder'
 import type {
@@ -78,10 +79,24 @@ function toEndpoint(id: string, data: DocumentData): RequestDef {
   return createRequest({ ...(data as Partial<RequestDef>), id })
 }
 
+async function backfillAccessIndex(entries: QueryDocumentSnapshot[]) {
+  const batch = writeBatch(db)
+  let pending = 0
+  for (const entry of entries) {
+    const access = toAccess(entry.data())
+    const index = buildAccessIndex(access)
+    if (sameAccessIndex(entry.data().accessIndex, index)) continue
+    batch.update(entry.ref, { access, accessIndex: index })
+    pending += 1
+  }
+  if (pending > 0) await batch.commit().catch(() => undefined)
+}
+
 export const firestoreCollectionGateway: CollectionGateway = {
   async list(workspaceId) {
     try {
       const snapshot = await getDocs(collection(db, WORKSPACES, workspaceId, COLLECTIONS))
+      void backfillAccessIndex(snapshot.docs)
       return snapshot.docs
         .map((entry) => toCollection(workspaceId, entry.id, entry.data()))
         .sort((a, b) => a.createdAt - b.createdAt)
@@ -105,9 +120,13 @@ export const firestoreCollectionGateway: CollectionGateway = {
     try {
       const id = newId()
       const now = Date.now()
-      const access: Record<string, AccessGrant> = teamId
-        ? { [`team:${teamId}`]: { role: 'editor', addedAt: now, addedBy: createdBy ?? '' } }
-        : {}
+      const access: Record<string, AccessGrant> = {}
+      if (teamId) {
+        access[`team:${teamId}`] = { role: 'editor', addedAt: now, addedBy: createdBy ?? '' }
+      }
+      if (createdBy) {
+        access[`user:${createdBy}`] = { role: 'admin', addedAt: now, addedBy: createdBy }
+      }
       const created: ApiCollection = {
         id,
         workspaceId,
@@ -136,6 +155,7 @@ export const firestoreCollectionGateway: CollectionGateway = {
           auth: created.auth,
           variables: created.variables,
           access: created.access,
+          accessIndex: buildAccessIndex(created.access),
           createdAt: now,
           updatedAt: now,
         }),
@@ -160,13 +180,19 @@ export const firestoreCollectionGateway: CollectionGateway = {
 
   async setAccess(workspaceId, collectionId, key, grant) {
     try {
-      await updateDoc(
-        doc(db, WORKSPACES, workspaceId, COLLECTIONS, collectionId),
-        new FieldPath('access', key),
-        grant ?? deleteField(),
-        'updatedAt',
-        Date.now(),
-      )
+      const ref = doc(db, WORKSPACES, workspaceId, COLLECTIONS, collectionId)
+      await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(ref)
+        if (!snapshot.exists()) return
+        const access = { ...toAccess(snapshot.data()) }
+        if (grant) access[key] = grant
+        else delete access[key]
+        transaction.update(ref, {
+          access,
+          accessIndex: buildAccessIndex(access),
+          updatedAt: Date.now(),
+        })
+      })
     } catch (error) {
       throw toDataFailure(error)
     }

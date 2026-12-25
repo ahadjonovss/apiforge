@@ -29,6 +29,49 @@ service cloud.firestore {
       return isOwnerOf(workspaceId) || roleIn(workspaceId) in ['owner', 'admin'];
     }
 
+    function memberData(workspaceId) {
+      return get(
+        /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)
+      ).data;
+    }
+
+    function collectionData(workspaceId, collectionId) {
+      return get(
+        /databases/$(database)/documents/workspaces/$(workspaceId)/collections/$(collectionId)
+      ).data;
+    }
+
+    function holdsLevel(workspaceId, col, level) {
+      return ('user:' + request.auth.uid) in col.get('accessIndex', {}).get(level, [])
+        || col.get('accessIndex', {}).get(level, []).hasAny(
+          memberData(workspaceId).get('teamKeys', [])
+        );
+    }
+
+    function collectionRole(workspaceId, col) {
+      return isAdminOf(workspaceId) || holdsLevel(workspaceId, col, 'admin') ? 3
+        : holdsLevel(workspaceId, col, 'editor') ? 2
+        : holdsLevel(workspaceId, col, 'viewer') ? 1
+        : 0;
+    }
+
+    function canReadCollection(workspaceId, col) {
+      return isMemberOf(workspaceId)
+        && (col.get('visibility', 'all') != 'restricted' || collectionRole(workspaceId, col) >= 1);
+    }
+
+    function canEditCollection(workspaceId, col) {
+      return isMemberOf(workspaceId) && collectionRole(workspaceId, col) >= 2;
+    }
+
+    function canAdminCollection(workspaceId, col) {
+      return isMemberOf(workspaceId) && collectionRole(workspaceId, col) >= 3;
+    }
+
+    function editorFieldsOnly(before, after) {
+      return after.diff(before).affectedKeys().hasOnly(['variables', 'docs', 'updatedAt']);
+    }
+
     match /users/{userId} {
       allow read: if isSignedIn();
       allow write: if isSignedIn()
@@ -73,25 +116,29 @@ service cloud.firestore {
 
       match /environments/{environmentId} {
         allow read: if isMemberOf(workspaceId);
-        allow write: if isMemberOf(workspaceId);
+        allow write: if isAdminOf(workspaceId);
       }
 
       match /collections/{collectionId} {
-        allow read: if isMemberOf(workspaceId);
+        allow get: if canReadCollection(workspaceId, resource.data);
+        allow list: if isMemberOf(workspaceId);
         allow create: if isMemberOf(workspaceId);
         allow update: if isMemberOf(workspaceId)
           && (
-            isAdminOf(workspaceId)
-            || request.resource.data.get('access', {}) == resource.data.get('access', {})
+            editorFieldsOnly(resource.data, request.resource.data)
+              ? canEditCollection(workspaceId, resource.data)
+              : canAdminCollection(workspaceId, resource.data)
           );
-        allow delete: if isAdminOf(workspaceId);
+        allow delete: if canAdminCollection(workspaceId, resource.data);
 
         match /folders/{folderId} {
-          allow read, write: if isMemberOf(workspaceId);
+          allow read: if canReadCollection(workspaceId, collectionData(workspaceId, collectionId));
+          allow write: if canEditCollection(workspaceId, collectionData(workspaceId, collectionId));
         }
 
         match /endpoints/{endpointId} {
-          allow read, write: if isMemberOf(workspaceId);
+          allow read: if canReadCollection(workspaceId, collectionData(workspaceId, collectionId));
+          allow write: if canEditCollection(workspaceId, collectionData(workspaceId, collectionId));
         }
       }
     }

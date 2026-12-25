@@ -85,3 +85,26 @@ export function grantsForSubject(
 
   return result.sort((a, b) => a.grant.addedAt - b.grant.addedAt)
 }
+
+export type AccessIndex = Record<CollectionRole, string[]>
+
+const ROLE_RANK: Record<CollectionRole, number> = { viewer: 1, editor: 2, admin: 3 }
+
+export function buildAccessIndex(access: Record<string, AccessGrant>): AccessIndex {
+  const index: AccessIndex = { viewer: [], editor: [], admin: [] }
+  for (const [key, grant] of Object.entries(access)) {
+    for (const level of COLLECTION_ROLES) {
+      if (ROLE_RANK[grant.role] >= ROLE_RANK[level]) index[level].push(key)
+    }
+  }
+  return index
+}
+
+export function sameAccessIndex(a: AccessIndex | undefined, b: AccessIndex): boolean {
+  if (!a) return false
+  return COLLECTION_ROLES.every((level) => {
+    const left = [...(a[level] ?? [])].sort()
+    const right = [...b[level]].sort()
+    return left.length === right.length && left.every((key, i) => key === right[i])
+  })
+}
