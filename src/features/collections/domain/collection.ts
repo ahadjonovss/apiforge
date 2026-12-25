@@ -1,3 +1,4 @@
+import type { EntityColor } from '@/core/domain/entity-appearance'
 import type { KeyValue } from '@/core/domain/http'
 import type { EnvVariable } from '@/features/environments/domain/environment'
 import type { AuthConfig } from '@/features/request/domain/request'
@@ -8,6 +9,8 @@ export interface ApiCollection {
   teamId: string | null
   name: string
   description: string
+  icon: string
+  color: EntityColor
   docs: string
   baseUrl: string
   headers: KeyValue[]

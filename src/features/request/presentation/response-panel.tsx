@@ -13,10 +13,10 @@ import { useT } from '@/app/providers/i18n-provider'
 const VIEWS = ['Body', 'Headers'] as const
 type View = (typeof VIEWS)[number]
 
-function statusClass(status: number) {
-  if (status >= 200 && status < 300) return 'text-status-success'
-  if (status >= 300 && status < 400) return 'text-status-redirect'
-  return 'text-status-error'
+function statusPill(status: number) {
+  if (status >= 200 && status < 300) return 'bg-status-success/12 text-status-success'
+  if (status >= 300 && status < 400) return 'bg-status-redirect/12 text-status-redirect'
+  return 'bg-status-error/12 text-status-error'
 }
 
 function formatSize(bytes: number) {
@@ -92,15 +92,20 @@ export function ResponsePanel({ tab }: { tab: Tab }) {
     <div className="flex h-full flex-col">
       <ResponseExamples tab={tab} />
       <CaptureNote tab={tab} misses={captureMisses} />
-      <div className="flex items-center gap-4 border-b border-border px-3 py-2">
-        <span className={cn('font-mono text-xs font-bold', statusClass(response.status))}>
+      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+        <span
+          className={cn(
+            'rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold',
+            statusPill(response.status),
+          )}
+        >
           {response.status} {response.statusText}
         </span>
-        <span className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
+        <span className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
           <Clock className="size-3" />
           {response.durationMs} ms
         </span>
-        <span className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
+        <span className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
           <HardDrive className="size-3" />
           {formatSize(response.sizeBytes)}
         </span>
@@ -121,8 +126,8 @@ export function ResponsePanel({ tab }: { tab: Tab }) {
           >
             {t(`response.${item.toLowerCase()}` as never)}
             {item === 'Headers' && (
-              <span className="ml-1 text-muted-foreground">
-                ({Object.keys(response.headers).length})
+              <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                {Object.keys(response.headers).length}
               </span>
             )}
           </button>

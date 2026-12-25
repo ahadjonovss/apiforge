@@ -1,7 +1,7 @@
 import { DataFailure } from '@/core/domain/data-error'
 import type { Team } from '../domain/team'
 import type { TeamGateway } from '../domain/workspace-gateway'
-import { teamSchema } from './schemas'
+import { teamSchema, type TeamValues } from './schemas'
 
 function assertValid(result: { success: boolean; error?: { issues: { message: string }[] } }) {
   if (!result.success) {
@@ -18,14 +18,25 @@ export function createTeamService(gateway: TeamGateway) {
       return gateway.list(workspaceId)
     },
 
-    create(workspaceId: string, name: string, description: string): Promise<Team> {
-      assertValid(teamSchema.safeParse({ name, description }))
-      return gateway.create({ workspaceId, name: name.trim(), description: description.trim() })
+    create(workspaceId: string, values: TeamValues): Promise<Team> {
+      assertValid(teamSchema.safeParse(values))
+      return gateway.create({
+        workspaceId,
+        name: values.name.trim(),
+        description: values.description.trim(),
+        icon: values.icon,
+        color: values.color,
+      })
     },
 
-    rename(workspaceId: string, teamId: string, name: string, description: string): Promise<void> {
-      assertValid(teamSchema.safeParse({ name, description }))
-      return gateway.rename(workspaceId, teamId, name.trim(), description.trim())
+    update(workspaceId: string, teamId: string, values: TeamValues): Promise<void> {
+      assertValid(teamSchema.safeParse(values))
+      return gateway.update(workspaceId, teamId, {
+        name: values.name.trim(),
+        description: values.description.trim(),
+        icon: values.icon,
+        color: values.color,
+      })
     },
 
     remove(workspaceId: string, teamId: string): Promise<void> {

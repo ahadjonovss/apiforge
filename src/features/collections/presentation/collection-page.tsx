@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Group, Panel, Separator } from 'react-resizable-panels'
-import { ArrowLeft, BookText, FilePlus2, FolderPlus, Home, Settings } from 'lucide-react'
+import { BookText, ChevronRight, FilePlus2, FolderPlus, Home, Search, Settings } from 'lucide-react'
 import { cn } from '@/core/lib/cn'
 import { Button } from '@/shared/ui/button'
+import { EntityTile } from '@/shared/ui/entity-tile'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import type { RequestDef } from '@/features/request/domain/request'
 import { useTabsStore } from '@/features/tabs'
 import { RequestPanel } from '@/features/request/presentation/request-panel'
 import { ResponsePanel } from '@/features/request/presentation/response-panel'
 import { EndpointDocs } from '@/features/request/presentation/endpoint-docs'
-import { buildTree } from '../application/tree'
+import { CopyCurlButton } from '@/features/request/presentation/copy-curl-button'
+import { buildTree, filterTree, folderPath } from '../application/tree'
 import type { Folder } from '../domain/folder'
 import { useCollectionsStore } from './collections-store'
 import { CollectionHome } from './collection-home'
@@ -48,6 +50,8 @@ export function CollectionPage({
   const [view, setView] = useState<'home' | 'endpoint'>('home')
   const [docsOpen, setDocsOpen] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const [query, setQuery] = useState('')
+  const searchInput = useRef<HTMLInputElement>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [folderModal, setFolderModal] = useState<{ folder: Folder | null; parentId: string | null } | null>(null)
   const [endpointModal, setEndpointModal] = useState<{ endpoint: RequestDef | null; parentId: string | null } | null>(null)
@@ -59,6 +63,19 @@ export function CollectionPage({
   }, [workspaceId, collectionId, openCollection])
 
   const tree = useMemo(() => buildTree(folders, endpoints), [folders, endpoints])
+  const visibleTree = useMemo(() => filterTree(tree, query), [tree, query])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        searchInput.current?.focus()
+        searchInput.current?.select()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null
 
   useAutoSave(workspaceId, activeTab)
@@ -104,6 +121,7 @@ export function CollectionPage({
   const handlers: TreeHandlers = {
     activeId: activeTabId,
     expanded,
+    forceOpen: query.trim() !== '',
     onToggle: (folderId) =>
       setExpanded((current) => {
         const next = new Set(current)
@@ -154,25 +172,60 @@ export function CollectionPage({
     <Group orientation="horizontal" className="h-full">
       <Panel defaultSize="26" minSize="18" maxSize="45">
         <aside className="flex h-full flex-col bg-card">
-          <div className="border-b border-border px-3 py-2">
+          <div className="flex items-center gap-3 px-3 pb-2 pt-3">
+            <EntityTile icon={current.icon} color={current.color} size="md" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">{current.name}</p>
+              <p className="truncate font-mono text-[11px] text-muted-foreground">
+                {current.baseUrl || `${t('collection.baseUrl')} — ${t('collection.baseUrlUnset')}`}
+              </p>
+            </div>
             <Link
               to="/workspace/$workspaceId"
               params={{ workspaceId }}
-              className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground transition hover:text-foreground"
+              aria-label={t('collection.backToWorkspace')}
+              title={t('collection.backToWorkspace')}
+              className="rounded p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground"
             >
-              <ArrowLeft className="size-3" />
-              {t('collection.workspace')}
+              <Home className="size-3.5" />
             </Link>
-            <p className="mt-1 truncate text-sm font-semibold">{current.name}</p>
-            <p className="truncate text-[11px] text-muted-foreground">
-              {current.baseUrl || `${t('collection.baseUrl')} — ${t('collection.baseUrlUnset')}`}
-            </p>
+            <button
+              type="button"
+              aria-label={t('collection.settings')}
+              title={t('collection.settings')}
+              onClick={() => setSettingsOpen(true)}
+              className="rounded p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground"
+            >
+              <Settings className="size-4" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-1 border-b border-border px-2 py-2">
+          <div className="px-3 pb-2">
+            <label className="relative block">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <input
+                ref={searchInput}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    setQuery('')
+                    searchInput.current?.blur()
+                  }
+                }}
+                placeholder={t('collection.searchRequests')}
+                className="w-full rounded-md border border-border bg-card py-1.5 pl-8 pr-10 text-xs outline-none focus:ring-1 focus:ring-ring"
+              />
+              <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">
+                ⌘K
+              </kbd>
+            </label>
+          </div>
+
+          <div className="flex items-center gap-2 px-3 pb-2">
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               onClick={() => setFolderModal({ folder: null, parentId: null })}
             >
               <FolderPlus className="size-3.5" />
@@ -180,20 +233,11 @@ export function CollectionPage({
             </Button>
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               onClick={() => setEndpointModal({ endpoint: null, parentId: null })}
             >
               <FilePlus2 className="size-3.5" />
-              {t('collection.statEndpoints')}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-label={t('collection.settings')}
-              className="ml-auto"
-              onClick={() => setSettingsOpen(true)}
-            >
-              <Settings className="size-3.5" />
+              {t('collection.request')}
             </Button>
           </div>
 
@@ -206,7 +250,7 @@ export function CollectionPage({
                 view === 'home' ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/50',
               )}
             >
-              <Home className="size-3.5 shrink-0" />
+              <BookText className="size-3.5 shrink-0" />
               <span className="truncate text-xs font-medium">{t('collection.home')}</span>
             </button>
 
@@ -214,8 +258,12 @@ export function CollectionPage({
               <p className="px-2 py-3 text-center text-[11px] text-muted-foreground">
                 {t('endpoint.treeEmpty')}
               </p>
+            ) : visibleTree.length === 0 ? (
+              <p className="px-2 py-3 text-center text-[11px] text-muted-foreground">
+                {t('members.noResults')}
+              </p>
             ) : (
-              <CollectionTree nodes={tree} handlers={handlers} />
+              <CollectionTree nodes={visibleTree} handlers={handlers} />
             )}
           </div>
 
@@ -239,9 +287,25 @@ export function CollectionPage({
         ) : (
           <div className="flex h-full flex-col">
             <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5">
-              <span className="truncate text-xs text-muted-foreground">
-                {activeTab.request.name}
-              </span>
+              <nav className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <button
+                  type="button"
+                  onClick={() => setView('home')}
+                  className="truncate transition hover:text-foreground"
+                >
+                  {current.name}
+                </button>
+                {folderPath(folders, activeTab.request.folderId).map((folder) => (
+                  <span key={folder.id} className="flex items-center gap-1.5">
+                    <ChevronRight className="size-3 shrink-0" />
+                    <span className="truncate">{folder.name}</span>
+                  </span>
+                ))}
+                <ChevronRight className="size-3 shrink-0" />
+                <span className="truncate font-semibold text-foreground">
+                  {activeTab.request.name}
+                </span>
+              </nav>
               <div className="flex shrink-0 items-center gap-2">
                 <SaveStatus tab={activeTab} />
                 <button
@@ -255,8 +319,9 @@ export function CollectionPage({
                   )}
                 >
                   <BookText className="size-3" />
-                  Docs
+                  {t('request.docs')}
                 </button>
+                <CopyCurlButton tab={activeTab} />
               </div>
             </div>
 

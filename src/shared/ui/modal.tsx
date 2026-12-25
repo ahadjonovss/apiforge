@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { cn } from '@/core/lib/cn'
 import { useT } from '@/app/providers/i18n-provider'
 
 interface Props {
@@ -7,10 +8,11 @@ interface Props {
   title: string
   description?: string
   onClose: () => void
+  wide?: boolean
   children: ReactNode
 }
 
-export function Modal({ open, title, description, onClose, children }: Props) {
+export function Modal({ open, title, description, onClose, wide = false, children }: Props) {
   const t = useT()
   useEffect(() => {
     if (!open) return
@@ -36,7 +38,10 @@ export function Modal({ open, title, description, onClose, children }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-xl"
+        className={cn(
+          'relative w-full rounded-lg border border-border bg-card p-5 shadow-xl',
+          wide ? 'max-w-xl' : 'max-w-md',
+        )}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>

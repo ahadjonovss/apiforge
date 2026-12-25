@@ -2,18 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Boxes, LogOut, User as UserIcon } from 'lucide-react'
 import { cn } from '@/core/lib/cn'
+import { UserAvatar } from '@/shared/ui/avatar'
 import { useAuthStore } from './auth-store'
 import { useT } from '@/app/providers/i18n-provider'
-
-function initials(name: string | null, email: string | null) {
-  const source = name?.trim() || email || '?'
-  return source
-    .split(/[\s@.]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('')
-}
 
 export function UserMenu() {
   const user = useAuthStore((state) => state.user)
@@ -42,13 +33,13 @@ export function UserMenu() {
         aria-expanded={open}
         className="flex items-center gap-2 rounded-md px-1.5 py-1 transition hover:bg-accent"
       >
-        {user.photoUrl ? (
-          <img src={user.photoUrl} alt="" className="size-6 rounded-full object-cover" />
-        ) : (
-          <span className="flex size-6 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground">
-            {initials(user.displayName, user.email)}
-          </span>
-        )}
+        <UserAvatar
+          userId={user.id}
+          name={user.displayName}
+          email={user.email}
+          photoUrl={user.photoUrl}
+          size="sm"
+        />
         <span className="max-w-[140px] truncate text-xs text-muted-foreground">
           {user.displayName || user.email}
         </span>

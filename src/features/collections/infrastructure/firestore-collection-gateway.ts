@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
   getDocs,
   setDoc,
@@ -14,6 +15,7 @@ import { newId } from '@/core/lib/id'
 import { stripUndefined } from '@/core/lib/plain'
 import { createRequest } from '@/features/request/application/request-factory'
 import type { RequestDef } from '@/features/request/domain/request'
+import { COLLECTION_APPEARANCE, readAppearance } from '@/core/domain/entity-appearance'
 import type { ApiCollection } from '../domain/collection'
 import type { Folder } from '../domain/folder'
 import type {
@@ -46,6 +48,7 @@ function toCollection(workspaceId: string, id: string, data: DocumentData): ApiC
     teamId: data.teamId ?? null,
     name: data.name ?? '',
     description: data.description ?? '',
+    ...readAppearance(data, COLLECTION_APPEARANCE),
     docs: data.docs ?? '',
     baseUrl: data.baseUrl ?? '',
     headers: data.headers ?? [],
@@ -83,7 +86,7 @@ export const firestoreCollectionGateway: CollectionGateway = {
     }
   },
 
-  async create({ workspaceId, teamId, name, description }: CreateCollectionInput) {
+  async create({ workspaceId, teamId, name, description, icon, color }: CreateCollectionInput) {
     try {
       const id = newId()
       const now = Date.now()
@@ -93,6 +96,8 @@ export const firestoreCollectionGateway: CollectionGateway = {
         teamId,
         name,
         description,
+        icon,
+        color,
         docs: '',
         baseUrl: '',
         headers: [],
@@ -108,6 +113,8 @@ export const firestoreCollectionGateway: CollectionGateway = {
           teamId: created.teamId,
           name: created.name,
           description: created.description,
+          icon: created.icon,
+          color: created.color,
           docs: created.docs,
           baseUrl: created.baseUrl,
           headers: created.headers,
@@ -145,6 +152,17 @@ export const firestoreCollectionGateway: CollectionGateway = {
         [...endpoints.docs, ...folders.docs].map((entry) => deleteDoc(entry.ref)),
       )
       await deleteDoc(doc(db, WORKSPACES, workspaceId, COLLECTIONS, collectionId))
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
+  async countEndpoints(workspaceId, collectionId) {
+    try {
+      const snapshot = await getCountFromServer(
+        collection(db, WORKSPACES, workspaceId, COLLECTIONS, collectionId, ENDPOINTS),
+      )
+      return snapshot.data().count
     } catch (error) {
       throw toDataFailure(error)
     }

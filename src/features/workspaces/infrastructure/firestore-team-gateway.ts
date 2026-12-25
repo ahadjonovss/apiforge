@@ -9,6 +9,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '@/core/config/firebase'
 import { toDataFailure } from '@/core/domain/data-error'
+import { TEAM_APPEARANCE, readAppearance } from '@/core/domain/entity-appearance'
 import { newId } from '@/core/lib/id'
 import type { Team } from '../domain/team'
 import type { CreateTeamInput, TeamGateway } from '../domain/workspace-gateway'
@@ -22,6 +23,7 @@ function toTeam(workspaceId: string, id: string, data: DocumentData): Team {
     workspaceId,
     name: data.name ?? '',
     description: data.description ?? '',
+    ...readAppearance(data, TEAM_APPEARANCE),
     memberIds: data.memberIds ?? [],
     createdAt: data.createdAt ?? 0,
     updatedAt: data.updatedAt ?? 0,
@@ -40,7 +42,7 @@ export const firestoreTeamGateway: TeamGateway = {
     }
   },
 
-  async create({ workspaceId, name, description }: CreateTeamInput) {
+  async create({ workspaceId, name, description, icon, color }: CreateTeamInput) {
     try {
       const id = newId()
       const now = Date.now()
@@ -49,6 +51,8 @@ export const firestoreTeamGateway: TeamGateway = {
         workspaceId,
         name,
         description,
+        icon,
+        color,
         memberIds: [],
         createdAt: now,
         updatedAt: now,
@@ -57,6 +61,8 @@ export const firestoreTeamGateway: TeamGateway = {
       await setDoc(doc(db, WORKSPACES, workspaceId, TEAMS, id), {
         name: team.name,
         description: team.description,
+        icon,
+        color,
         memberIds: team.memberIds,
         createdAt: now,
         updatedAt: now,
@@ -68,11 +74,10 @@ export const firestoreTeamGateway: TeamGateway = {
     }
   },
 
-  async rename(workspaceId, teamId, name, description) {
+  async update(workspaceId, teamId, patch) {
     try {
       await updateDoc(doc(db, WORKSPACES, workspaceId, TEAMS, teamId), {
-        name,
-        description,
+        ...patch,
         updatedAt: Date.now(),
       })
     } catch (error) {

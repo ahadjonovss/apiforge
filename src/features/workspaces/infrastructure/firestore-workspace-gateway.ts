@@ -4,6 +4,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
   getDocs,
   orderBy,
@@ -15,6 +16,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '@/core/config/firebase'
 import { toDataFailure } from '@/core/domain/data-error'
+import { WORKSPACE_APPEARANCE, readAppearance } from '@/core/domain/entity-appearance'
 import { newId } from '@/core/lib/id'
 import type {
   AddMemberInput,
@@ -31,6 +33,7 @@ function toWorkspace(id: string, data: DocumentData): Workspace {
     id,
     name: data.name ?? '',
     description: data.description ?? '',
+    ...readAppearance(data, WORKSPACE_APPEARANCE),
     ownerId: data.ownerId ?? '',
     memberIds: data.memberIds ?? [],
     createdAt: data.createdAt ?? 0,
@@ -51,6 +54,23 @@ function toMember(id: string, data: DocumentData): WorkspaceMember {
 }
 
 export const firestoreWorkspaceGateway: WorkspaceGateway = {
+  async stats(workspaceId, userId) {
+    try {
+      const [collections, teams, member] = await Promise.all([
+        getCountFromServer(collection(db, WORKSPACES, workspaceId, 'collections')),
+        getCountFromServer(collection(db, WORKSPACES, workspaceId, 'teams')),
+        getDoc(doc(db, WORKSPACES, workspaceId, MEMBERS, userId)),
+      ])
+      return {
+        collections: collections.data().count,
+        teams: teams.data().count,
+        role: member.exists() ? (member.data().role ?? 'member') : null,
+      }
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
   async listForUser(userId) {
     try {
       const snapshot = await getDocs(
@@ -75,7 +95,7 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
     }
   },
 
-  async create({ name, description, owner }: CreateWorkspaceInput) {
+  async create({ name, description, icon, color, owner }: CreateWorkspaceInput) {
     try {
       const id = newId()
       const now = Date.now()
@@ -83,6 +103,8 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
         id,
         name,
         description,
+        icon,
+        color,
         ownerId: owner.id,
         memberIds: [owner.id],
         createdAt: now,
@@ -92,6 +114,8 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
       await setDoc(doc(db, WORKSPACES, id), {
         name: workspace.name,
         description: workspace.description,
+        icon,
+        color,
         ownerId: workspace.ownerId,
         memberIds: workspace.memberIds,
         createdAt: now,
@@ -113,11 +137,10 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
     }
   },
 
-  async rename(workspaceId, name, description) {
+  async update(workspaceId, patch) {
     try {
       await updateDoc(doc(db, WORKSPACES, workspaceId), {
-        name,
-        description,
+        ...patch,
         updatedAt: Date.now(),
       })
     } catch (error) {

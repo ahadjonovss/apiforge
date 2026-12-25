@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import type { KeyValue } from '@/core/domain/http'
 import { Button } from '@/shared/ui/button'
+import { IconColorPicker } from '@/shared/ui/icon-color-picker'
 import { Modal } from '@/shared/ui/modal'
 import { TextField } from '@/shared/ui/text-field'
 import { KeyValueEditor } from '@/shared/ui/key-value-editor'
@@ -49,6 +50,8 @@ export function CollectionSettingsModal({
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<CollectionSettingsValues>({
     resolver: zodResolver(collectionSettingsSchema),
@@ -56,6 +59,8 @@ export function CollectionSettingsModal({
       name: collection.name,
       description: collection.description,
       baseUrl: collection.baseUrl,
+      icon: collection.icon,
+      color: collection.color,
     },
   })
 
@@ -64,6 +69,8 @@ export function CollectionSettingsModal({
       name: values.name,
       description: values.description,
       baseUrl: values.baseUrl,
+      icon: values.icon,
+      color: values.color,
       headers: headers.filter((row) => row.key.trim() !== ''),
       auth,
       variables: variables
@@ -87,6 +94,15 @@ export function CollectionSettingsModal({
       onClose={onClose}
     >
       <form onSubmit={onSubmit} className="flex max-h-[70vh] flex-col gap-3 overflow-auto">
+        <IconColorPicker
+          value={{ icon: watch('icon'), color: watch('color') }}
+          onChange={(next) => {
+            setValue('icon', next.icon, { shouldDirty: true })
+            setValue('color', next.color, { shouldDirty: true })
+          }}
+          name={watch('name')}
+          description={watch('description')}
+        />
         <TextField label={t('common.name')} error={t(errors.name?.message as never)} {...register('name')} />
         <TextField
           label={t('common.description')}

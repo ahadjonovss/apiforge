@@ -121,3 +121,43 @@ export function flattenFolders(folders: Folder[], exclude?: string): FlatFolder[
 
   return walk(buildTree(folders, []), 0)
 }
+
+export function countEndpoints(node: TreeNode): number {
+  if (node.kind === 'endpoint') return 1
+  return node.children.reduce((sum, child) => sum + countEndpoints(child), 0)
+}
+
+export function filterTree(nodes: TreeNode[], query: string): TreeNode[] {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return nodes
+
+  const walk = (list: TreeNode[]): TreeNode[] =>
+    list.flatMap<TreeNode>((node) => {
+      if (node.kind === 'endpoint') {
+        const haystack = `${node.endpoint.name} ${node.endpoint.url} ${node.endpoint.method}`
+        return haystack.toLowerCase().includes(needle) ? [node] : []
+      }
+      if (node.folder.name.toLowerCase().includes(needle)) return [node]
+      const children = walk(node.children)
+      return children.length > 0 ? [{ ...node, children }] : []
+    })
+
+  return walk(nodes)
+}
+
+export function folderPath(folders: Folder[], folderId: string | null): Folder[] {
+  const byId = new Map(folders.map((folder) => [folder.id, folder]))
+  const path: Folder[] = []
+  const seen = new Set<string>()
+  let cursor = folderId
+
+  while (cursor && !seen.has(cursor)) {
+    const folder = byId.get(cursor)
+    if (!folder) break
+    seen.add(cursor)
+    path.unshift(folder)
+    cursor = folder.parentId
+  }
+
+  return path
+}

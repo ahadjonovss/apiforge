@@ -6,6 +6,7 @@ import { Send, Loader2 } from 'lucide-react'
 import { cn } from '@/core/lib/cn'
 import { HTTP_METHODS, type HttpMethod } from '@/core/domain/http'
 import { KeyValueEditor } from '@/shared/ui/key-value-editor'
+import { METHOD_CLASS } from '@/shared/ui/method-class'
 import { useTheme } from '@/app/providers/theme-provider'
 import { useTabsStore, type Tab } from '@/features/tabs'
 import type { BodyMode } from '../domain/request'
@@ -21,6 +22,50 @@ const SECTIONS = ['Params', 'Headers', 'Body', 'Auth', 'Capture'] as const
 type Section = (typeof SECTIONS)[number]
 
 const BODY_MODES: BodyMode[] = ['none', 'json', 'raw', 'urlencoded', 'form-data']
+
+function enabledCount(rows: { enabled: boolean; key: string }[]): number {
+  return rows.filter((row) => row.enabled && row.key.trim() !== '').length
+}
+
+function SectionBadge({ section, request }: { section: Section; request: Tab['request'] }) {
+  const t = useT()
+
+  if (section === 'Params' || section === 'Headers') {
+    const count = enabledCount(section === 'Params' ? request.params : request.headers)
+    if (count === 0) return null
+    return (
+      <span className="ml-1.5 rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+        {count}
+      </span>
+    )
+  }
+
+  if (section === 'Body') {
+    if (request.body.mode === 'none') return null
+    return (
+      <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+        {request.body.mode}
+      </span>
+    )
+  }
+
+  if (section === 'Auth') {
+    if (request.auth.mode === 'none') return null
+    return (
+      <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+        {t(`auth.mode.${request.auth.mode}` as never)}
+      </span>
+    )
+  }
+
+  const active = request.captures.filter((rule) => rule.enabled).length
+  if (active === 0) return null
+  return (
+    <span className="ml-1.5 rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+      {active}
+    </span>
+  )
+}
 
 export function RequestPanel({ tab }: { tab: Tab }) {
   const t = useT()
@@ -43,7 +88,10 @@ export function RequestPanel({ tab }: { tab: Tab }) {
           onChange={(event) =>
             patchRequest(tab.id, { method: event.target.value as HttpMethod })
           }
-          className="rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs font-bold outline-none focus:ring-1 focus:ring-ring"
+          className={cn(
+            'rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs font-bold outline-none focus:ring-1 focus:ring-ring',
+            METHOD_CLASS[request.method],
+          )}
         >
           {HTTP_METHODS.map((method) => (
             <option key={method} value={method}>
@@ -102,6 +150,7 @@ export function RequestPanel({ tab }: { tab: Tab }) {
             )}
           >
             {t(`request.${item.toLowerCase()}` as never)}
+            <SectionBadge section={item} request={request} />
           </button>
         ))}
       </div>

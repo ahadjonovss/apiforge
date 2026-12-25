@@ -1,14 +1,17 @@
-import { ChevronDown, ChevronRight, FilePlus2, Folder, FolderOpen, FolderPlus, Pencil, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, FilePlus2, FolderPlus, Pencil, Trash2 } from 'lucide-react'
 import { cn } from '@/core/lib/cn'
+import { hashedAvatarColor } from '@/core/lib/avatar-color'
+import { EntityTile } from '@/shared/ui/entity-tile'
 import { MethodBadge } from '@/shared/ui/method-badge'
 import type { RequestDef } from '@/features/request/domain/request'
-import type { TreeNode } from '../application/tree'
+import { countEndpoints, type TreeNode } from '../application/tree'
 import type { Folder as FolderModel } from '../domain/folder'
 import { useT } from '@/app/providers/i18n-provider'
 
 export interface TreeHandlers {
   activeId: string | null
   expanded: Set<string>
+  forceOpen: boolean
   onToggle: (folderId: string) => void
   onOpenEndpoint: (endpoint: RequestDef) => void
   onCreateFolder: (parentId: string | null) => void
@@ -59,7 +62,7 @@ function FolderRow({
   handlers: TreeHandlers
 }) {
   const t = useT()
-  const open = handlers.expanded.has(node.folder.id)
+  const open = handlers.forceOpen || handlers.expanded.has(node.folder.id)
 
   return (
     <>
@@ -77,15 +80,20 @@ function FolderRow({
           ) : (
             <ChevronRight className="size-3 shrink-0 text-muted-foreground" />
           )}
-          {open ? (
-            <FolderOpen className="size-3.5 shrink-0 text-muted-foreground" />
-          ) : (
-            <Folder className="size-3.5 shrink-0 text-muted-foreground" />
-          )}
-          <span className="truncate text-xs">{node.folder.name}</span>
+          <EntityTile
+            icon="folder"
+            color={hashedAvatarColor(node.folder.id)}
+            size="sm"
+            className="size-5 rounded"
+          />
+          <span className="truncate text-xs font-medium">{node.folder.name}</span>
         </button>
 
-        <div className="flex shrink-0 items-center opacity-0 transition group-hover:opacity-100">
+        <span className="shrink-0 pr-1 text-[11px] text-muted-foreground group-hover:hidden">
+          {countEndpoints(node)}
+        </span>
+
+        <div className="hidden shrink-0 items-center group-hover:flex">
           <IconButton
             label={t('folder.addInside')}
             onClick={() => handlers.onCreateFolder(node.folder.id)}
