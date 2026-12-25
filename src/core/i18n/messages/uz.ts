@@ -74,6 +74,24 @@ export const uz = {
 
   'profile.title': 'Profil',
   'profile.backToWorkbench': 'Ish stoliga qaytish',
+  'mcp.title': 'Claude bilan ulanish (MCP)',
+  'mcp.hint':
+    "Claude Code shu ish stolingizni ko'radi: to'plamlar, endpointlar, muhitlar \u2014 o'qiydi va yangisini yozadi.",
+  'mcp.urlLabel': 'MCP manzili',
+  'mcp.create': 'Ulanish tokenini yaratish',
+  'mcp.commandLabel': 'Terminalda shu buyruqni bajaring',
+  'mcp.copy': 'Nusxa olish',
+  'mcp.warning':
+    "Token sizning nomingizdan ishlaydi va faqat shu yerda bir marta ko'rsatiladi. Uni begonaga bermang; bekor qilish uchun barcha qurilmalardan chiqib, qaytadan kiring.",
+  'mcp.toolsTitle': 'Claude nima qila oladi',
+  'mcp.toolsList':
+    "Ish maydonlari, to'plamlar va endpointlarni o'qish; yangi endpoint va papka yaratish; endpointni tahrirlash; to'plam va muhit o'zgaruvchilarini yozish.",
+  'mcp.noDelete': "O'chirish tool'i ataylab berilmagan \u2014 agent xatosi ma'lumotni yo'q qila olmaydi.",
+  'mcp.error.signedOut': 'Avval tizimga kiring',
+  'mcp.error.noSession': "Sessiya topilmadi \u2014 chiqib, qaytadan kiring",
+  'mcp.error.unreachable': "Server javob bermadi",
+  'mcp.error.notConfigured': "Server sozlanmagan: APIFORGE_MCP_SECRET yo'q",
+  'mcp.error.failed': 'Token yaratilmadi',
   'profile.info': "Profil ma'lumotlari",
   'profile.infoHint': "Ism va avatar havolasini o'zgartiring",
   'profile.avatarUrl': 'Avatar havolasi',
@@ -125,6 +143,13 @@ export const uz = {
   'workspace.removeMember': 'Chiqarish',
   'workspace.fromPostman': "Postman'dan",
 
+  'workspace.settingsTitle': 'Sozlamalar',
+  'workspace.scriptTitle': 'Umumiy skript',
+  'workspace.scriptHint':
+    "Bu ish maydonidagi har bir so'rovning javobidan keyin ishlaydi. Ilgari har bir endpointda alohida turardi — endi bitta joyda.",
+  'workspace.scriptReadOnly':
+    "Skriptni faqat ish maydoni egasi yoki admin o'zgartira oladi.",
+  'workspace.scriptEmpty': "Skript yozilmagan",
   'workspace.docs': 'Ish maydoni haqida',
   'workspace.docsEmpty': 'Hujjat yozilmagan',
   'workspace.docsEmptyHint': "Bu ish maydoni nima uchun ekanini, kim nima bilan shug'ullanishini yozing",
@@ -154,6 +179,7 @@ export const uz = {
   'team.allAdded': "Ish maydonining barcha a'zolari qo'shilgan",
   'team.memberCount': '{count} kishi',
   'team.edit': 'Jamoani tahrirlash',
+  'team.delete': "Jamoani o'chirish",
   'team.error.lastLead': "Yagona rahbarni chiqarib bo'lmaydi — avval boshqasini rahbar qiling",
   'team.manageHint': 'Jamoalarni faqat owner va admin boshqaradi',
   'data.error.ownerRole': "Ega rolini o'zgartirib bo'lmaydi",
@@ -236,6 +262,14 @@ export const uz = {
   'folder.hint': "Papkalar bir-birining ichida joylasha oladi",
   'folder.location': 'Joylashuvi',
   'folder.root': "To'plam ildizi",
+  'tree.actions': 'Amallar',
+  'tree.addExample': "Javob misoli qo'shish",
+  'tree.duplicate': 'Nusxa olish',
+  'tree.copyLink': 'Havolani nusxalash',
+  'tree.linkCopied': 'Havola nusxalandi',
+  'tree.exportPostman': 'Postman uchun eksport',
+  'tree.collapse': "Ro'yxatni yopish",
+  'tree.expand': "Ro'yxatni ochish",
   'folder.addInside': 'Ichiga papka',
   'folder.error.self': "Papkani o'z ichiga ko'chirib bo'lmaydi",
   'folder.error.descendant': "Papkani o'z ichki papkasiga ko'chirib bo'lmaydi",
@@ -261,6 +295,11 @@ export const uz = {
   'request.body': 'Body',
   'request.auth': 'Auth',
   'request.capture': 'Capture',
+  'request.script': 'Skript',
+  'request.responses': 'Javoblar',
+  'request.scriptTitle': 'Javobdan keyingi skript',
+  'request.scriptHint':
+    "Faqat shu endpoint uchun. Ish maydoni skriptidan keyin ishlaydi; bir xil o'zgaruvchi yozilsa shu yerdagisi g'olib. Muhit faol bo'lsa af.vars.set muhitga yozadi.",
   'request.docs': 'Docs',
   'request.urlPlaceholder': 'https://api.example.com/users',
   'request.pathPlaceholder': '/users',
@@ -289,7 +328,9 @@ export const uz = {
 
   'capture.title': "Javobdan o'zgaruvchiga olish",
   'capture.hint':
-    "So'rov muvaffaqiyatli o'tgach, javobdan qiymat olinib to'plam o'zgaruvchisiga yoziladi. Postman'dagi test skriptining o'rnini bosadi.",
+    "So'rov muvaffaqiyatli o'tgach, javobdan qiymat olinib o'zgaruvchiga yoziladi. Postman'dagi test skriptining o'rnini bosadi.",
+  'capture.toEnvironment': '{name} muhitiga yoziladi',
+  'capture.toCollection': "To'plam o'zgaruvchilariga yoziladi — muhit tanlansa, o'sha muhitga yoziladi",
   'capture.example': "Masalan: login javobidagi access_token ni authorizationToken ga yozish",
   'capture.addRule': "Qoida qo'shish",
   'capture.pathHint': "Ichma-ich maydon uchun nuqta ishlating: data.tokens.0.access",
@@ -311,6 +352,17 @@ export const uz = {
   'environment.empty': 'Hali muhit yaratilmagan',
   'environment.pick': 'Chapdan muhit tanlang',
   'environment.activate': 'Faol qilish',
+  'environment.isActive': 'Faol',
+  'environment.saved': 'Saqlandi',
+  'environment.save': 'Muhitni saqlash',
+  'environment.namePlaceholder': 'dev, prod, staging…',
+  'collection.dangerZone': 'Xavfli hudud',
+  'collection.dangerHint':
+    "To'plam, uning barcha papkalari va endpointlari butunlay o'chadi. Buni qaytarib bo'lmaydi.",
+  'collection.delete': "To'plamni o'chirish",
+  'environment.section': 'Muhitlar',
+  'environment.sectionHint':
+    "dev, prod va boshqa muhitlar uchun alohida {{o'zgaruvchi}} to'plamlari. Faol muhit so'rov yuborilganda to'plam o'zgaruvchilarining ustiga qo'yiladi.",
   'environment.peek': "O'zgaruvchilarni ko'rish",
   'environment.noVariables': "O'zgaruvchi yo'q",
   'environment.emptyValue': "(bo'sh)",
@@ -327,10 +379,6 @@ export const uz = {
   'variable.saveTo': 'Qayerga saqlansin',
   'variable.title': "O'zgaruvchi qiymati",
 
-  'request.script': 'Skript',
-  'script.title': 'Javobdan keyingi skript',
-  'script.hint':
-    "Javob kelgandan keyin ishlaydi: shart qo'yish, qiymat hisoblash va o'zgaruvchiga yozish uchun.",
   'script.insertExample': "Token misolini qo'shish",
   'script.apiTitle': 'Mavjud API',
   'script.sandbox':
@@ -345,6 +393,18 @@ export const uz = {
   'response.empty': "So'rov yuboring — javob shu yerda ko'rinadi",
   'response.body': 'Body',
   'response.headers': 'Headers',
+  'responses.title': 'Javob misollari',
+  'responses.hint':
+    "Status kod bo'yicha javob namunalari — hujjatda va javob panelida ishlatiladi. 4xx kabi guruhlar ham yoziladi.",
+  'responses.add': "Misol qo'shish",
+  'responses.empty': "Hali javob misoli yo'q",
+  'responses.emptyHint':
+    "Haqiqiy javob kelganda «Javobni saqlash» tugmasi uni misolga aylantiradi.",
+  'responses.statusLabel': 'Status kod',
+  'responses.confirmDelete': "{status} misoli o'chirilsinmi?",
+  'response.preview': 'Ko\u2018rinishi',
+  'response.previewHint':
+    "HTML javob alohida sandbox ichida ko'rsatiladi \u2014 dd()/dump() natijasi o'qiladigan bo'ladi.",
   'response.examples': 'Javob misollari',
   'response.examplesEmpty': "hali yo'q",
   'response.saveAs': 'Javobni {status} ga saqlash',

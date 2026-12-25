@@ -1,12 +1,25 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Group, Panel, Separator } from 'react-resizable-panels'
-import { ArrowLeft, BookText, FilePlus2, FolderPlus, Home, Settings } from 'lucide-react'
+import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels'
+import {
+  ArrowLeft,
+  BookOpen,
+  BookText,
+  Check,
+  FilePlus2,
+  Link2,
+  FolderPlus,
+  Home,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+} from 'lucide-react'
 import { cn } from '@/core/lib/cn'
 import { Button } from '@/shared/ui/button'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import type { RequestDef } from '@/features/request/domain/request'
-import { useTabsStore } from '@/features/tabs'
+import { readOpenTabs, useTabsStore, writeOpenTabs } from '@/features/tabs'
+import { useWorkspacesStore } from '@/features/workspaces'
 import {
   describeScope,
   mergeScopes,
@@ -17,6 +30,11 @@ import {
 import { RequestPanel } from '@/features/request/presentation/request-panel'
 import { ResponsePanel } from '@/features/request/presentation/response-panel'
 import { EndpointDocs } from '@/features/request/presentation/endpoint-docs'
+import { EndpointResponses } from '@/features/request/presentation/endpoint-responses'
+import { ancestorFolderIds, endpointLink, folderChainIds, folderLink } from '../application/endpoint-link'
+import { endpointScope, folderScope, type ExportScope } from '../application/export-scope'
+import { buildPostmanCollection } from '@/features/import/application/build-postman'
+import { downloadJson, slugify } from '@/core/lib/download'
 import { buildTree } from '../application/tree'
 import type { Folder } from '../domain/folder'
 import { useConfirm } from '@/shared/ui/confirm-dialog'
@@ -25,6 +43,7 @@ import { CollectionHome } from './collection-home'
 import { SaveStatus } from './save-status'
 import { useAutoSave } from './use-auto-save'
 import { CollectionTree, type TreeHandlers } from './collection-tree'
+import { useTreeDrag } from './use-tree-drag'
 import { EndpointModal } from './endpoint-modal'
 import { VariableEditModal } from './variable-edit-modal'
 import { FolderModal } from './folder-modal'
@@ -33,9 +52,13 @@ import { useT } from '@/app/providers/i18n-provider'
 export function CollectionPage({
   workspaceId,
   collectionId,
+  linkedEndpointId = null,
+  linkedFolderId = null,
 }: {
   workspaceId: string
   collectionId: string
+  linkedEndpointId?: string | null
+  linkedFolderId?: string | null
 }) {
   const t = useT()
   const current = useCollectionsStore((state) => state.current)
@@ -46,6 +69,8 @@ export function CollectionPage({
   const openCollection = useCollectionsStore((state) => state.openCollection)
   const removeEndpoint = useCollectionsStore((state) => state.removeEndpoint)
   const removeFolder = useCollectionsStore((state) => state.removeFolder)
+  const duplicateEndpoint = useCollectionsStore((state) => state.duplicateEndpoint)
+  const reorderNode = useCollectionsStore((state) => state.reorderNode)
 
   const tabs = useTabsStore((state) => state.tabs)
   const activeTabId = useTabsStore((state) => state.activeTabId)
@@ -56,19 +81,41 @@ export function CollectionPage({
   const navigate = useNavigate()
   const { ask, dialog } = useConfirm()
   const [view, setView] = useState<'home' | 'endpoint'>('home')
-  const [docsOpen, setDocsOpen] = useState(false)
+  const [panel, setPanel] = useState<'none' | 'responses' | 'docs'>('none')
+  const [restoredId, setRestoredId] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [folderModal, setFolderModal] = useState<{ folder: Folder | null; parentId: string | null } | null>(null)
   const [endpointModal, setEndpointModal] = useState<{ endpoint: RequestDef | null; parentId: string | null } | null>(null)
   const [variableEdit, setVariableEdit] = useState<string | null>(null)
+  const [collapsed, setCollapsed] = useState(false)
+  const [linkedId, setLinkedId] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [highlightId, setHighlightId] = useState<string | null>(null)
+  const sidebarRef = usePanelRef()
+
+  const drag = useTreeDrag((dragged, target, position) => {
+    if (position === 'inside' && target?.kind === 'folder') {
+      setExpanded((open) => new Set(open).add(target.id))
+    }
+    void reorderNode(workspaceId, dragged, target, position)
+  })
 
   const activeEnvironment = useActiveEnvironment()
+  const ensureWorkspace = useWorkspacesStore((state) => state.ensureWorkspace)
+  const workspaceScript = useWorkspacesStore((state) =>
+    state.current?.id === workspaceId ? state.current.script : '',
+  )
 
   useEffect(() => {
     void openCollection(workspaceId, collectionId)
     setView('home')
-    setDocsOpen(false)
+    setPanel('none')
+    setRestoredId(null)
   }, [workspaceId, collectionId, openCollection])
+
+  useEffect(() => {
+    void ensureWorkspace(workspaceId)
+  }, [workspaceId, ensureWorkspace])
 
   const tree = useMemo(() => buildTree(folders, endpoints), [folders, endpoints])
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null
@@ -128,12 +175,127 @@ export function CollectionPage({
         Object.entries(origins).map(([key, origin]) => [key, origin.source]),
       ),
       environmentName: activeEnvironment?.name ?? null,
+      script: workspaceScript,
     }
-  }, [current, environmentScope, activeEnvironment])
+  }, [current, environmentScope, activeEnvironment, workspaceScript])
 
   useEffect(() => {
     if (current && inherited) syncInherited(current.id, inherited)
   }, [current, inherited, syncInherited])
+
+  useEffect(() => {
+    if (!current || current.id !== collectionId || loading) return
+    if (restoredId === current.id) return
+    setRestoredId(current.id)
+
+    const saved = readOpenTabs(current.id)
+    if (!saved) return
+
+    const found = saved.ids
+      .map((id) => endpoints.find((endpoint) => endpoint.id === id))
+      .filter((endpoint): endpoint is RequestDef => endpoint !== undefined)
+    if (found.length === 0) return
+
+    const open = useTabsStore.getState()
+    for (const endpoint of found) {
+      if (!open.tabs.some((tab) => tab.id === endpoint.id)) openTab(endpoint, inherited)
+    }
+
+    const active = saved.activeId && found.some((endpoint) => endpoint.id === saved.activeId)
+    if (active && saved.activeId) setActiveTab(saved.activeId)
+    if (saved.onEndpoint) setView('endpoint')
+  }, [
+    current,
+    collectionId,
+    loading,
+    endpoints,
+    restoredId,
+    inherited,
+    openTab,
+    setActiveTab,
+  ])
+
+  useEffect(() => {
+    if (!linkedEndpointId || linkedEndpointId === linkedId) return
+    if (!current || current.id !== collectionId || loading) return
+
+    setLinkedId(linkedEndpointId)
+    void navigate({
+      to: '/workspace/$workspaceId/collection/$collectionId',
+      params: { workspaceId, collectionId },
+      search: {},
+      replace: true,
+    })
+
+    const found = endpoints.find((endpoint) => endpoint.id === linkedEndpointId)
+    if (!found) return
+
+    setExpanded((open) => {
+      const next = new Set(open)
+      for (const id of ancestorFolderIds(folders, found)) next.add(id)
+      return next
+    })
+
+    const open = useTabsStore.getState()
+    if (open.tabs.some((tab) => tab.id === found.id)) setActiveTab(found.id)
+    else openTab(found, inherited)
+    setView('endpoint')
+  }, [
+    linkedEndpointId,
+    linkedId,
+    current,
+    collectionId,
+    loading,
+    endpoints,
+    folders,
+    inherited,
+    navigate,
+    workspaceId,
+    openTab,
+    setActiveTab,
+  ])
+
+  useEffect(() => {
+    if (!linkedFolderId || linkedFolderId === linkedId) return
+    if (!current || current.id !== collectionId || loading) return
+
+    setLinkedId(linkedFolderId)
+    void navigate({
+      to: '/workspace/$workspaceId/collection/$collectionId',
+      params: { workspaceId, collectionId },
+      search: {},
+      replace: true,
+    })
+
+    const chain = folderChainIds(folders, linkedFolderId)
+    if (chain.length === 0) return
+
+    setExpanded((open) => {
+      const next = new Set(open)
+      for (const id of chain) next.add(id)
+      return next
+    })
+    setHighlightId(linkedFolderId)
+    window.setTimeout(() => setHighlightId(null), 2500)
+  }, [linkedFolderId, linkedId, current, collectionId, loading, folders, navigate, workspaceId])
+
+  const openIds = useMemo(
+    () =>
+      tabs
+        .filter((tab) => tab.request.collectionId === (current?.id ?? null))
+        .map((tab) => tab.id)
+        .join(','),
+    [tabs, current],
+  )
+
+  useEffect(() => {
+    if (!current || restoredId !== current.id) return
+    writeOpenTabs(current.id, {
+      ids: openIds ? openIds.split(',') : [],
+      activeId: activeTabId,
+      onEndpoint: view === 'endpoint',
+    })
+  }, [current, restoredId, openIds, activeTabId, view])
 
   const openSettings = () =>
     navigate({
@@ -148,9 +310,38 @@ export function CollectionPage({
     setView('endpoint')
   }
 
+  const copy = (link: string) => {
+    void navigator.clipboard.writeText(link).then(() => {
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
+    })
+  }
+
+  const copyLink = (endpointId: string) =>
+    copy(endpointLink(window.location.origin, workspaceId, collectionId, endpointId))
+
+  const exportScope = (scope: ExportScope | null) => {
+    if (!current || !scope) return
+    downloadJson(
+      `${slugify(scope.name)}.postman_collection.json`,
+      buildPostmanCollection({
+        name: scope.name,
+        docs: current.docs,
+        baseUrl: current.baseUrl,
+        headers: current.headers,
+        auth: current.auth,
+        variables: current.variables,
+        folders: scope.folders,
+        endpoints: scope.endpoints,
+      }),
+    )
+  }
+
   const handlers: TreeHandlers = {
     activeId: activeTabId,
     expanded,
+    highlightId,
+    drag,
     onToggle: (folderId) =>
       setExpanded((current) => {
         const next = new Set(current)
@@ -175,6 +366,20 @@ export function CollectionPage({
         onConfirm: () => removeFolder(workspaceId, folderId),
       }),
     onEditEndpoint: (endpoint) => setEndpointModal({ endpoint, parentId: endpoint.folderId }),
+    onDuplicateEndpoint: (endpoint) => {
+      void duplicateEndpoint(workspaceId, endpoint).then((created) => {
+        if (created) openEndpoint(created)
+      })
+    },
+    onAddExample: (endpoint) => {
+      openEndpoint(endpoint)
+      setPanel('responses')
+    },
+    onCopyLink: (endpoint) => copyLink(endpoint.id),
+    onCopyFolderLink: (folder) =>
+      copy(folderLink(window.location.origin, workspaceId, collectionId, folder.id)),
+    onExportEndpoint: (endpoint) => exportScope(endpointScope(endpoint)),
+    onExportFolder: (folder) => exportScope(folderScope(folders, endpoints, folder.id)),
     onDeleteEndpoint: (endpointId) =>
       ask({
         title: t('confirm.deleteEndpoint', {
@@ -210,8 +415,16 @@ export function CollectionPage({
 
   return (
     <Group orientation="horizontal" className="h-full">
-      <Panel defaultSize="26" minSize="18" maxSize="45">
-        <aside className="flex h-full flex-col bg-card">
+      <Panel
+        panelRef={sidebarRef}
+        collapsible
+        collapsedSize="40px"
+        defaultSize="26"
+        minSize="18"
+        maxSize="45"
+        onResize={() => setCollapsed(sidebarRef.current?.isCollapsed() ?? false)}
+      >
+        <aside className={cn('flex h-full flex-col bg-card', collapsed && 'hidden')}>
           <div className="border-b border-border px-3 py-2">
             <Link
               to="/workspace/$workspaceId"
@@ -253,9 +466,31 @@ export function CollectionPage({
             >
               <Settings className="size-3.5" />
             </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={t('tree.collapse')}
+              onClick={() => sidebarRef.current?.collapse()}
+            >
+              <PanelLeftClose className="size-3.5" />
+            </Button>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-auto p-1">
+          <div
+            className={cn(
+              'min-h-0 flex-1 overflow-auto p-1',
+              drag.hint && !drag.hint.target && 'ring-1 ring-inset ring-primary',
+            )}
+            onDragOver={(event) => {
+              if (!drag.active) return
+              event.preventDefault()
+              drag.onOver(null, 'inside')
+            }}
+            onDrop={(event) => {
+              event.preventDefault()
+              drag.onDrop()
+            }}
+          >
             <button
               type="button"
               onClick={() => setView('home')}
@@ -277,12 +512,32 @@ export function CollectionPage({
             )}
           </div>
 
+          {copied && (
+            <div className="flex items-center gap-1.5 border-t border-border px-3 py-2 text-[11px] text-status-success">
+              <Check className="size-3" />
+              {t('tree.linkCopied')}
+            </div>
+          )}
+
           {error && (
             <div className="border-t border-border p-2">
               <DataErrorNote error={error} />
             </div>
           )}
         </aside>
+
+        {collapsed && (
+          <div className="flex h-full flex-col items-center overflow-hidden bg-card py-2">
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={t('tree.expand')}
+              onClick={() => sidebarRef.current?.expand()}
+            >
+              <PanelLeftOpen className="size-4" />
+            </Button>
+          </div>
+        )}
       </Panel>
 
       <Separator className="w-px shrink-0 bg-border transition-colors hover:bg-primary data-[state=dragging]:bg-primary" />
@@ -304,10 +559,44 @@ export function CollectionPage({
                 <SaveStatus tab={activeTab} />
                 <button
                   type="button"
-                  onClick={() => setDocsOpen((open) => !open)}
+                  aria-label={t('tree.copyLink')}
+                  title={t('tree.copyLink')}
+                  onClick={() => copyLink(activeTab.id)}
+                  className="flex items-center gap-1 rounded border border-border px-2 py-1 text-[11px] text-muted-foreground transition hover:text-foreground"
+                >
+                  {copied ? (
+                    <Check className="size-3 text-status-success" />
+                  ) : (
+                    <Link2 className="size-3" />
+                  )}
+                  {t('tree.copyLink')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPanel((open) => (open === 'responses' ? 'none' : 'responses'))
+                  }
                   className={cn(
                     'flex items-center gap-1 rounded border px-2 py-1 text-[11px] transition',
-                    docsOpen
+                    panel === 'responses'
+                      ? 'border-primary bg-accent text-foreground'
+                      : 'border-border text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <BookOpen className="size-3" />
+                  {t('request.responses')}
+                  {(activeTab.request.responseDocs?.length ?? 0) > 0 && (
+                    <span className="rounded-full bg-muted px-1.5 text-[10px] leading-4 text-muted-foreground">
+                      {activeTab.request.responseDocs.length}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPanel((open) => (open === 'docs' ? 'none' : 'docs'))}
+                  className={cn(
+                    'flex items-center gap-1 rounded border px-2 py-1 text-[11px] transition',
+                    panel === 'docs'
                       ? 'border-primary bg-accent text-foreground'
                       : 'border-border text-muted-foreground hover:text-foreground',
                   )}
@@ -318,9 +607,13 @@ export function CollectionPage({
               </div>
             </div>
 
-            {docsOpen ? (
+            {panel !== 'none' ? (
               <div className="min-h-0 flex-1">
-                <EndpointDocs tab={activeTab} />
+                {panel === 'docs' ? (
+                  <EndpointDocs tab={activeTab} />
+                ) : (
+                  <EndpointResponses tab={activeTab} />
+                )}
               </div>
             ) : (
             <Group orientation="vertical" className="min-h-0 flex-1">

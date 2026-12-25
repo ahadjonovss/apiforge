@@ -6,7 +6,7 @@ import { html } from '@codemirror/lang-html'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { Send, Loader2 } from 'lucide-react'
 import { cn } from '@/core/lib/cn'
-import { HTTP_METHODS, type HttpMethod } from '@/core/domain/http'
+import { carriesBody, HTTP_METHODS, type HttpMethod } from '@/core/domain/http'
 import { KeyValueEditor } from '@/shared/ui/key-value-editor'
 import { VariableInput } from '@/shared/ui/variable-input'
 import { useTheme } from '@/app/providers/theme-provider'
@@ -29,6 +29,10 @@ type Section = (typeof SECTIONS)[number]
 
 const BODY_MODES: BodyMode[] = ['none', 'json', 'raw', 'urlencoded', 'form-data', 'binary']
 
+function openingSection(method: HttpMethod): Section {
+  return carriesBody(method) ? 'Body' : 'Params'
+}
+
 const RAW_LANGUAGES = ['json', 'xml', 'html', 'text'] as const
 type RawLanguage = (typeof RAW_LANGUAGES)[number]
 
@@ -47,10 +51,16 @@ export function RequestPanel({
   onEditVariable?: (name: string) => void
 }) {
   const t = useT()
-  const [section, setSection] = useState<Section>('Params')
+  const [section, setSection] = useState<Section>(() => openingSection(tab.request.method))
+  const [openedId, setOpenedId] = useState(tab.id)
   const patchRequest = useTabsStore((state) => state.patchRequest)
   const send = useTabsStore((state) => state.send)
   const { resolved } = useTheme()
+
+  if (openedId !== tab.id) {
+    setOpenedId(tab.id)
+    setSection(openingSection(tab.request.method))
+  }
 
   const { request } = tab
   const scope = tab.inherited?.variables ?? {}
@@ -58,6 +68,20 @@ export function RequestPanel({
   const resolvedBase = interpolate(tab.inherited?.baseUrl ?? '', scope).trim()
   const prefix = resolvedBase && !ABSOLUTE_URL.test(resolvedUrl) ? resolvedBase : ''
   const variables = useVariables(tab.inherited, onEditVariable)
+
+  const filled = (rows: { key: string; enabled: boolean }[]) =>
+    rows.filter((row) => row.enabled && row.key.trim() !== '').length
+
+  const badges: Record<Section, number | boolean> = {
+    Params: filled(request.params),
+    Headers: filled(request.headers),
+    Body: request.body.mode !== 'none',
+    Auth: request.auth.mode !== 'none' && request.auth.mode !== 'inherit',
+    Capture: request.captures.filter(
+      (rule) => rule.enabled && rule.target.trim() !== '' && rule.path.trim() !== '',
+    ).length,
+    Script: request.script.trim() !== '',
+  }
 
   return (
     <div className="flex h-full flex-col">
@@ -128,7 +152,16 @@ export function RequestPanel({
                 : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >
-            {t(`request.${item.toLowerCase()}` as never)}
+            <span className="flex items-center gap-1.5">
+              {t(`request.${item.toLowerCase()}` as never)}
+              {typeof badges[item] === 'number'
+                ? badges[item] > 0 && (
+                    <span className="rounded-full bg-muted px-1.5 text-[10px] leading-4 text-muted-foreground">
+                      {badges[item]}
+                    </span>
+                  )
+                : badges[item] && <span className="size-1.5 rounded-full bg-primary" />}
+            </span>
           </button>
         ))}
       </div>
@@ -243,7 +276,20 @@ export function RequestPanel({
 
         {section === 'Capture' && <CaptureEditor tab={tab} />}
 
-        {section === 'Script' && <ScriptEditor tab={tab} />}
+        {section === 'Script' && (
+          <>
+            <div className="px-4 pt-4">
+              <h3 className="text-xs font-semibold">{t('request.scriptTitle')}</h3>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                {t('request.scriptHint')}
+              </p>
+            </div>
+            <ScriptEditor
+              value={request.script}
+              onChange={(script) => patchRequest(tab.id, { script })}
+            />
+          </>
+        )}
       </div>
     </div>
   )

@@ -1,4 +1,5 @@
 export { EnvironmentSelector } from './presentation/environment-selector'
+export { EnvironmentsSection } from './presentation/environments-section'
 export {
   useEnvironmentsStore,
   useActiveEnvironment,
