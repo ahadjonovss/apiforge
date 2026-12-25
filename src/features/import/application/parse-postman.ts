@@ -498,10 +498,10 @@ export function parsePostmanCollection(source: string | unknown): ImportPlan {
       const request: PostmanRequest =
         typeof item.request === 'string' ? { url: item.request } : item.request
 
-      const method = toMethod(request.method, name || 'Nomsiz', warnings)
       const label = name || 'Nomsiz'
       const { raw: urlRaw, params } = toUrl(request.url, label, warnings)
       const displayName = name || urlRaw.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '') || 'Nomsiz'
+      const method = toMethod(request.method, displayName, warnings)
 
       const preChain = [
         ...context.preChain,
