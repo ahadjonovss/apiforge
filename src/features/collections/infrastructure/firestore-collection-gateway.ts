@@ -2,7 +2,6 @@ import {
   collection,
   deleteDoc,
   doc,
-  FieldPath,
   getCountFromServer,
   getDoc,
   getDocs,
@@ -21,7 +20,6 @@ import { createRequest } from '@/features/request/application/request-factory'
 import type { RequestDef } from '@/features/request/domain/request'
 import { buildAccessIndex, sameAccessIndex, type AccessGrant } from '../domain/access'
 import { COLLECTION_APPEARANCE, readAppearance } from '@/core/domain/entity-appearance'
-import type { AccessGrant } from '../domain/access'
 import type { ApiCollection } from '../domain/collection'
 import type { Folder } from '../domain/folder'
 import type {
