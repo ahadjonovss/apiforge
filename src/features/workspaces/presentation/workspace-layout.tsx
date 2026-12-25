@@ -20,8 +20,9 @@ import { entityTone } from '@/shared/ui/entity-tone'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
 import { AddMemberDialog } from './add-member-dialog'
 import { WorkspaceFormDialog } from './workspace-form-dialog'
+import { useWorkspaceActions } from './use-workspace-actions'
 import { useWorkspacesStore } from './workspaces-store'
-import { useI18n } from '@/app/providers/i18n-provider'
+import { useT } from '@/app/providers/i18n-provider'
 
 const TABS = [
   { to: '/workspace/$workspaceId', key: 'overview', exact: true },
@@ -58,7 +59,7 @@ function StatCard({
 }
 
 export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
-  const { t, locale } = useI18n()
+  const t = useT()
   const current = useWorkspacesStore((state) => state.current)
   const members = useWorkspacesStore((state) => state.members)
   const teams = useWorkspacesStore((state) => state.teams)
@@ -71,6 +72,7 @@ export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
   const collectionsError = useCollectionsStore((state) => state.error)
   const loadCollections = useCollectionsStore((state) => state.loadCollections)
 
+  const actions = useWorkspaceActions(workspaceId)
   const [editing, setEditing] = useState(false)
   const [inviting, setInviting] = useState(false)
 
@@ -140,19 +142,23 @@ export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
                   )}
                   <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1">
                     <Clock className="size-3 text-muted-foreground" />
-                    {t('workspace.createdChip', { date: formatDate(current.createdAt, locale) })}
+                    {t('workspace.createdChip', { date: formatDate(current.createdAt) })}
                   </span>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                  <Pencil className="size-3.5" />
-                  {t('workspace.edit')}
-                </Button>
-                <Button size="sm" onClick={() => setInviting(true)}>
-                  <UserPlus className="size-3.5" />
-                  {t('workspace.invite')}
-                </Button>
+                {actions.manages && (
+                  <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                    <Pencil className="size-3.5" />
+                    {t('workspace.edit')}
+                  </Button>
+                )}
+                {actions.manages && (
+                  <Button size="sm" onClick={() => setInviting(true)}>
+                    <UserPlus className="size-3.5" />
+                    {t('workspace.invite')}
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -188,10 +194,12 @@ export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
                 <p className="text-xs text-muted-foreground">{t('workspace.label')}</p>
               </div>
             </div>
-            <Button size="sm" onClick={() => setInviting(true)}>
-              <UserPlus className="size-3.5" />
-              {t('workspace.invite')}
-            </Button>
+            {actions.manages && (
+              <Button size="sm" onClick={() => setInviting(true)}>
+                <UserPlus className="size-3.5" />
+                {t('workspace.invite')}
+              </Button>
+            )}
           </div>
         )}
 
@@ -219,6 +227,7 @@ export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
       </div>
 
       <WorkspaceFormDialog open={editing} workspace={current} onClose={() => setEditing(false)} />
+      {actions.overlays}
       <AddMemberDialog
         workspaceId={workspaceId}
         open={inviting}

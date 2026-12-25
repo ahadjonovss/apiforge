@@ -55,6 +55,10 @@ export function createWorkspaceService(gateway: WorkspaceGateway, users: UserLoo
       })
     },
 
+    saveDocs(workspaceId: string, docs: string): Promise<void> {
+      return gateway.saveDocs(workspaceId, docs)
+    },
+
     remove(workspaceId: string): Promise<void> {
       return gateway.remove(workspaceId)
     },
@@ -88,6 +92,18 @@ export function createWorkspaceService(gateway: WorkspaceGateway, users: UserLoo
       }
 
       return gateway.addMember({ workspaceId, user, role })
+    },
+
+    async changeRole(
+      workspaceId: string,
+      userId: string,
+      role: WorkspaceRole,
+    ): Promise<void> {
+      const workspace = await gateway.get(workspaceId)
+      if (workspace?.ownerId === userId) {
+        throw new DataFailure({ kind: 'validation', message: 'data.error.ownerRole' })
+      }
+      return gateway.changeRole(workspaceId, userId, role)
     },
 
     async removeMember(workspaceId: string, userId: string): Promise<void> {

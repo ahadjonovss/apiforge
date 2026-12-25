@@ -1,5 +1,5 @@
 import type { EntityColor } from '@/core/domain/entity-appearance'
-import type { Team } from './team'
+import type { Team, TeamRole } from './team'
 import type { Workspace, WorkspaceMember, WorkspaceRole } from './workspace'
 
 export interface CreateWorkspaceInput {
@@ -37,10 +37,12 @@ export interface WorkspaceGateway {
   get(workspaceId: string): Promise<Workspace | null>
   create(input: CreateWorkspaceInput): Promise<Workspace>
   update(workspaceId: string, patch: WorkspacePatch): Promise<void>
+  saveDocs(workspaceId: string, docs: string): Promise<void>
   remove(workspaceId: string): Promise<void>
   listMembers(workspaceId: string): Promise<WorkspaceMember[]>
   addMember(input: AddMemberInput): Promise<WorkspaceMember>
   removeMember(workspaceId: string, userId: string): Promise<void>
+  changeRole(workspaceId: string, userId: string, role: WorkspaceRole): Promise<void>
 }
 
 export interface CreateTeamInput {
@@ -56,5 +58,9 @@ export interface TeamGateway {
   create(input: CreateTeamInput): Promise<Team>
   update(workspaceId: string, teamId: string, patch: TeamPatch): Promise<void>
   remove(workspaceId: string, teamId: string): Promise<void>
-  setMembers(workspaceId: string, teamId: string, memberIds: string[]): Promise<void>
+  setMembers(
+    workspaceId: string,
+    teamId: string,
+    members: Record<string, TeamRole>,
+  ): Promise<void>
 }

@@ -13,6 +13,7 @@ import { TeamCard } from './team-card'
 import { TeamFormDialog } from './team-form-dialog'
 import { TeamMembersDialog } from './team-members-dialog'
 import { WorkspaceFormDialog } from './workspace-form-dialog'
+import { useWorkspaceActions } from './use-workspace-actions'
 import { useWorkspacesStore } from './workspaces-store'
 import type { Team } from '../domain/team'
 import { useT } from '@/app/providers/i18n-provider'
@@ -37,13 +38,11 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
   const current = useWorkspacesStore((state) => state.current)
   const members = useWorkspacesStore((state) => state.members)
   const teams = useWorkspacesStore((state) => state.teams)
-  const removeTeam = useWorkspacesStore((state) => state.removeTeam)
-  const removeMember = useWorkspacesStore((state) => state.removeMember)
 
   const collections = useCollectionsStore((state) => state.collections)
   const endpointCounts = useCollectionsStore((state) => state.endpointCounts)
   const loadCollections = useCollectionsStore((state) => state.loadCollections)
-  const removeCollection = useCollectionsStore((state) => state.removeCollection)
+  const actions = useWorkspaceActions(workspaceId)
 
   const [addingCollection, setAddingCollection] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -61,14 +60,18 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
       <div className="flex min-w-0 flex-col gap-8">
         <section className="flex flex-col gap-3">
           <SectionHeader title={t('workspace.collections')}>
-            <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>
-              <Upload className="size-3.5" />
-              {t('workspace.fromPostman')}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setAddingCollection(true)}>
-              <Plus className="size-3.5" />
-              {t('workspace.collection')}
-            </Button>
+            {actions.manages && (
+              <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>
+                <Upload className="size-3.5" />
+                {t('workspace.fromPostman')}
+              </Button>
+            )}
+            {actions.manages && (
+              <Button size="sm" variant="outline" onClick={() => setAddingCollection(true)}>
+                <Plus className="size-3.5" />
+                {t('workspace.collection')}
+              </Button>
+            )}
           </SectionHeader>
 
           {collections.length === 0 ? (
@@ -84,8 +87,8 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
                   collection={item}
                   endpoints={endpointCounts[item.id]}
                   teamName={teams.find((team) => team.id === item.teamId)?.name ?? null}
-                  canManage
-                  onDelete={() => void removeCollection(workspaceId, item.id)}
+                  canManage={actions.manages}
+                  onDelete={() => actions.deleteCollection(item)}
                 />
               ))}
             </div>
@@ -101,21 +104,25 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
             </Link>
           )}
 
-          <button
-            type="button"
-            onClick={() => setAddingCollection(true)}
-            className="rounded-xl border border-dashed border-border py-3 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
-          >
-            + {t('workspace.newOrImport')}
-          </button>
+          {actions.manages && (
+            <button
+              type="button"
+              onClick={() => setAddingCollection(true)}
+              className="rounded-xl border border-dashed border-border py-3 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+            >
+              + {t('workspace.newOrImport')}
+            </button>
+          )}
         </section>
 
         <section className="flex flex-col gap-3">
           <SectionHeader title={t('workspace.teams')}>
-            <Button size="sm" variant="outline" onClick={() => setTeamDialog({})}>
-              <Plus className="size-3.5" />
-              {t('common.team')}
-            </Button>
+            {actions.manages && (
+              <Button size="sm" variant="outline" onClick={() => setTeamDialog({})}>
+                <Plus className="size-3.5" />
+                {t('common.team')}
+              </Button>
+            )}
           </SectionHeader>
 
           {teams.length === 0 ? (
@@ -130,10 +137,11 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
                   team={team}
                   members={members}
                   collections={collections}
-                  canManage
+                  canManage={actions.manages}
                   onEdit={() => setTeamDialog({ team })}
-                  onDelete={() => void removeTeam(workspaceId, team.id)}
+                  onDelete={() => actions.deleteTeam(team)}
                   onManageMembers={() => setMembersOf(team)}
+                  onShowAccess={() => actions.showAccess({ type: 'team', id: team.id })}
                 />
               ))}
             </div>
@@ -186,14 +194,14 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
                     {t(`role.${member.role}`)}
                   </p>
                 </div>
-                {member.role === 'owner' ? (
-                  <RoleBadge role="owner" />
+                {member.role === 'owner' || !actions.owner ? (
+                  <RoleBadge role={member.role} />
                 ) : (
                   <ActionMenu
                     items={[
                       {
                         label: t('workspace.removeMember'),
-                        onSelect: () => void removeMember(workspaceId, member.userId),
+                        onSelect: () => actions.removeMember(member),
                         destructive: true,
                       },
                     ]}
@@ -214,10 +222,12 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
             {current.description || t('workspace.aboutEmpty')}
           </p>
-          <Button className="mt-3" variant="outline" size="sm" onClick={() => setEditing(true)}>
-            <Pencil className="size-3.5" />
-            {current.description ? t('common.edit') : t('collection.startWriting')}
-          </Button>
+          {actions.manages && (
+            <Button className="mt-3" variant="outline" size="sm" onClick={() => setEditing(true)}>
+              <Pencil className="size-3.5" />
+              {current.description ? t('common.edit') : t('collection.startWriting')}
+            </Button>
+          )}
         </section>
       </aside>
 
@@ -232,7 +242,12 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
         open={teamDialog !== null}
         onClose={() => setTeamDialog(null)}
       />
-      <TeamMembersDialog team={membersOf} onClose={() => setMembersOf(null)} />
+      <TeamMembersDialog
+        team={membersOf}
+        canManage={actions.manages}
+        onClose={() => setMembersOf(null)}
+      />
+      {actions.overlays}
       <WorkspaceFormDialog open={editing} workspace={current} onClose={() => setEditing(false)} />
       <ImportDialog
         workspaceId={workspaceId}

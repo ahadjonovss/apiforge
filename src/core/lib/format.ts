@@ -1,25 +1,20 @@
-const INTL_LOCALE: Record<string, string> = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-GB' }
-
-function intlLocale(locale: string): string {
-  return INTL_LOCALE[locale] ?? 'en-GB'
+function pad(value: number): string {
+  return value < 10 ? `0${value}` : String(value)
 }
 
-export function formatDateTime(value: number | null, locale = 'uz'): string {
+export function formatTime(value: number | null): string {
   if (!value) return '—'
-  return new Intl.DateTimeFormat(intlLocale(locale), {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(value))
+  const date = new Date(value)
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-export function formatDate(value: number | null, locale: string): string {
+export function formatDate(value: number | null): string {
   if (!value) return '—'
-  return new Intl.DateTimeFormat(intlLocale(locale), {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(new Date(value))
+  const date = new Date(value)
+  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`
+}
+
+export function formatDateTime(value: number | null): string {
+  if (!value) return '—'
+  return `${formatDate(value)} ${formatTime(value)}`
 }

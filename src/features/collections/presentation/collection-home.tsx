@@ -10,8 +10,9 @@ import { Markdown } from '@/shared/ui/markdown'
 import { MarkdownEditor } from '@/shared/ui/markdown-editor'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import type { ApiCollection } from '../domain/collection'
+import { CollectionAccessPanel } from './collection-access-panel'
 import { useCollectionsStore } from './collections-store'
-import { useI18n } from '@/app/providers/i18n-provider'
+import { useT } from '@/app/providers/i18n-provider'
 
 const TEMPLATE = `# Kirish
 
@@ -38,7 +39,7 @@ export function CollectionHome({
   collection: ApiCollection
   onOpenSettings: () => void
 }) {
-  const { t, locale } = useI18n()
+  const t = useT()
   const endpoints = useCollectionsStore((state) => state.endpoints)
   const folders = useCollectionsStore((state) => state.folders)
   const pending = useCollectionsStore((state) => state.pending)
@@ -83,7 +84,7 @@ export function CollectionHome({
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1">
                   <Clock className="size-3 text-muted-foreground" />
-                  {t('collection.updatedAt')} {formatDate(collection.updatedAt, locale)}
+                  {t('collection.updatedAt')} {formatDate(collection.updatedAt)}
                 </span>
               </div>
             </div>
@@ -154,6 +155,8 @@ export function CollectionHome({
 
         <DataErrorNote error={error} />
 
+        <div className="grid items-start gap-5 lg:grid-cols-[1fr_340px]">
+          <div className="min-w-0">
         {editing ? (
           <div className="flex flex-col gap-2">
             <MarkdownEditor value={draft} onChange={setDraft} minHeight="340px" />
@@ -186,6 +189,9 @@ export function CollectionHome({
             </Button>
           </div>
         )}
+          </div>
+          <CollectionAccessPanel workspaceId={workspaceId} collection={collection} />
+        </div>
       </div>
     </div>
   )

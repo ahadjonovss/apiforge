@@ -5,6 +5,7 @@ import { useCollectionsStore } from '@/features/collections/presentation/collect
 import { ImportDialog } from '@/features/import/presentation/import-dialog'
 import { CollectionCard } from './collection-card'
 import { CollectionFormDialog } from './collection-form-dialog'
+import { useWorkspaceActions } from './use-workspace-actions'
 import { useWorkspacesStore } from './workspaces-store'
 import { useT } from '@/app/providers/i18n-provider'
 
@@ -14,7 +15,7 @@ export function CollectionsTab({ workspaceId }: { workspaceId: string }) {
   const collections = useCollectionsStore((state) => state.collections)
   const endpointCounts = useCollectionsStore((state) => state.endpointCounts)
   const loadCollections = useCollectionsStore((state) => state.loadCollections)
-  const removeCollection = useCollectionsStore((state) => state.removeCollection)
+  const actions = useWorkspaceActions(workspaceId)
 
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
@@ -40,16 +41,18 @@ export function CollectionsTab({ workspaceId }: { workspaceId: string }) {
             className="w-64 rounded-md border border-border bg-card py-1.5 pl-8 pr-3 text-xs outline-none focus:ring-1 focus:ring-ring"
           />
         </label>
-        <div className="flex items-center gap-1">
-          <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>
-            <Upload className="size-3.5" />
-            {t('workspace.fromPostman')}
-          </Button>
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus className="size-3.5" />
-            {t('workspace.newCollection')}
-          </Button>
-        </div>
+        {actions.manages && (
+          <div className="flex items-center gap-1">
+            <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>
+              <Upload className="size-3.5" />
+              {t('workspace.fromPostman')}
+            </Button>
+            <Button size="sm" onClick={() => setAdding(true)}>
+              <Plus className="size-3.5" />
+              {t('workspace.newCollection')}
+            </Button>
+          </div>
+        )}
       </div>
 
       {collections.length === 0 ? (
@@ -65,14 +68,15 @@ export function CollectionsTab({ workspaceId }: { workspaceId: string }) {
               collection={item}
               endpoints={endpointCounts[item.id]}
               teamName={teams.find((team) => team.id === item.teamId)?.name ?? null}
-              canManage
-              onDelete={() => void removeCollection(workspaceId, item.id)}
+              canManage={actions.manages}
+              onDelete={() => actions.deleteCollection(item)}
             />
           ))}
         </div>
       )}
 
       <CollectionFormDialog workspaceId={workspaceId} open={adding} onClose={() => setAdding(false)} />
+      {actions.overlays}
       <ImportDialog
         workspaceId={workspaceId}
         teams={teams}

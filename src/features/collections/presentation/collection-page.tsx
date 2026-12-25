@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Group, Panel, Separator } from 'react-resizable-panels'
 import { BookText, ChevronRight, FilePlus2, FolderPlus, Home, Search, Settings } from 'lucide-react'
 import { cn } from '@/core/lib/cn'
@@ -8,19 +8,27 @@ import { EntityTile } from '@/shared/ui/entity-tile'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import type { RequestDef } from '@/features/request/domain/request'
 import { useTabsStore } from '@/features/tabs'
+import {
+  describeScope,
+  mergeScopes,
+  toScope,
+  useActiveEnvironment,
+  useEnvironmentsStore,
+} from '@/features/environments'
 import { RequestPanel } from '@/features/request/presentation/request-panel'
 import { ResponsePanel } from '@/features/request/presentation/response-panel'
 import { EndpointDocs } from '@/features/request/presentation/endpoint-docs'
 import { CopyCurlButton } from '@/features/request/presentation/copy-curl-button'
 import { buildTree, filterTree, folderPath } from '../application/tree'
 import type { Folder } from '../domain/folder'
+import { useConfirm } from '@/shared/ui/confirm-dialog'
 import { useCollectionsStore } from './collections-store'
 import { CollectionHome } from './collection-home'
 import { SaveStatus } from './save-status'
 import { useAutoSave } from './use-auto-save'
-import { CollectionSettingsModal } from './collection-settings-modal'
 import { CollectionTree, type TreeHandlers } from './collection-tree'
 import { EndpointModal } from './endpoint-modal'
+import { VariableEditModal } from './variable-edit-modal'
 import { FolderModal } from './folder-modal'
 import { useT } from '@/app/providers/i18n-provider'
 
@@ -47,14 +55,18 @@ export function CollectionPage({
   const setActiveTab = useTabsStore((state) => state.setActiveTab)
   const syncInherited = useTabsStore((state) => state.syncInherited)
 
+  const navigate = useNavigate()
+  const { ask, dialog } = useConfirm()
   const [view, setView] = useState<'home' | 'endpoint'>('home')
   const [docsOpen, setDocsOpen] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [folderModal, setFolderModal] = useState<{ folder: Folder | null; parentId: string | null } | null>(null)
   const [endpointModal, setEndpointModal] = useState<{ endpoint: RequestDef | null; parentId: string | null } | null>(null)
+  const [variableEdit, setVariableEdit] = useState<string | null>(null)
+
+  const activeEnvironment = useActiveEnvironment()
 
   useEffect(() => {
     void openCollection(workspaceId, collectionId)
@@ -78,38 +90,73 @@ export function CollectionPage({
   }, [])
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null
 
-  useAutoSave(workspaceId, activeTab)
+  useAutoSave(workspaceId, current?.id ?? null)
 
   const captureVariables = useCollectionsStore((state) => state.captureVariables)
   const clearCaptures = useTabsStore((state) => state.clearCaptures)
   const pendingCaptures = activeTab?.captures ?? null
 
+  const setEnvironmentVariables = useEnvironmentsStore((state) => state.setVariables)
+
   useEffect(() => {
     if (!pendingCaptures || !activeTab) return
     const tabId = activeTab.id
-    void captureVariables(workspaceId, pendingCaptures).finally(() => clearCaptures(tabId))
-  }, [pendingCaptures, activeTab, workspaceId, captureVariables, clearCaptures])
+    const hasEnvironment = Boolean(activeEnvironment)
+    const toEnvironment = hasEnvironment
+      ? pendingCaptures.filter((entry) => entry.target === 'environment')
+      : []
+    const toCollection = pendingCaptures.filter(
+      (entry) => !hasEnvironment || entry.target !== 'environment',
+    )
 
-  const inherited = useMemo(
-    () =>
-      current
-        ? {
-            baseUrl: current.baseUrl,
-            headers: current.headers,
-            auth: current.auth,
-            variables: Object.fromEntries(
-              current.variables
-                .filter((variable) => variable.enabled && variable.key.trim() !== '')
-                .map((variable) => [variable.key, variable.value]),
-            ),
-          }
-        : null,
-    [current],
+    void Promise.all([
+      toEnvironment.length > 0
+        ? setEnvironmentVariables(workspaceId, toEnvironment)
+        : Promise.resolve(true),
+      toCollection.length > 0
+        ? captureVariables(workspaceId, toCollection)
+        : Promise.resolve(true),
+    ]).finally(() => clearCaptures(tabId))
+  }, [
+    pendingCaptures,
+    activeTab,
+    workspaceId,
+    activeEnvironment,
+    captureVariables,
+    setEnvironmentVariables,
+    clearCaptures,
+  ])
+
+  const environmentScope = useMemo(
+    () => (activeEnvironment ? toScope(activeEnvironment.variables) : {}),
+    [activeEnvironment],
   )
+
+  const inherited = useMemo(() => {
+    if (!current) return null
+    const collectionScope = toScope(current.variables)
+    const origins = describeScope(collectionScope, environmentScope)
+    return {
+      baseUrl: current.baseUrl,
+      headers: current.headers,
+      auth: current.auth,
+      variables: mergeScopes(collectionScope, environmentScope),
+      variableSources: Object.fromEntries(
+        Object.entries(origins).map(([key, origin]) => [key, origin.source]),
+      ),
+      environmentName: activeEnvironment?.name ?? null,
+    }
+  }, [current, environmentScope, activeEnvironment])
 
   useEffect(() => {
     if (current && inherited) syncInherited(current.id, inherited)
   }, [current, inherited, syncInherited])
+
+  const openSettings = () =>
+    navigate({
+      to: '/workspace/$workspaceId/collection/$collectionId/settings',
+      params: { workspaceId, collectionId },
+    })
 
   const openEndpoint = (endpoint: RequestDef) => {
     const existing = tabs.find((tab) => tab.id === endpoint.id)
@@ -139,9 +186,20 @@ export function CollectionPage({
       setEndpointModal({ endpoint: null, parentId })
     },
     onEditFolder: (folder) => setFolderModal({ folder, parentId: folder.parentId }),
-    onDeleteFolder: (folderId) => void removeFolder(workspaceId, folderId),
+    onDeleteFolder: (folderId) =>
+      ask({
+        title: t('confirm.deleteFolder'),
+        description: t('confirm.deleteFolderHint'),
+        onConfirm: () => removeFolder(workspaceId, folderId),
+      }),
     onEditEndpoint: (endpoint) => setEndpointModal({ endpoint, parentId: endpoint.folderId }),
-    onDeleteEndpoint: (endpointId) => void removeEndpoint(workspaceId, endpointId),
+    onDeleteEndpoint: (endpointId) =>
+      ask({
+        title: t('confirm.deleteEndpoint', {
+          name: endpoints.find((item) => item.id === endpointId)?.name ?? '',
+        }),
+        onConfirm: () => removeEndpoint(workspaceId, endpointId),
+      }),
   }
 
   if (loading && !current) {
@@ -193,7 +251,7 @@ export function CollectionPage({
               type="button"
               aria-label={t('collection.settings')}
               title={t('collection.settings')}
-              onClick={() => setSettingsOpen(true)}
+              onClick={() => void openSettings()}
               className="rounded p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground"
             >
               <Settings className="size-4" />
@@ -282,7 +340,7 @@ export function CollectionPage({
           <CollectionHome
             workspaceId={workspaceId}
             collection={current}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => void openSettings()}
           />
         ) : (
           <div className="flex h-full flex-col">
@@ -332,7 +390,7 @@ export function CollectionPage({
             ) : (
             <Group orientation="vertical" className="min-h-0 flex-1">
               <Panel defaultSize="45" minSize="20">
-                <RequestPanel tab={activeTab} />
+                <RequestPanel tab={activeTab} onEditVariable={setVariableEdit} />
               </Panel>
 
               <Separator className="h-px shrink-0 bg-border transition-colors hover:bg-primary data-[state=dragging]:bg-primary" />
@@ -361,12 +419,13 @@ export function CollectionPage({
         onClose={() => setEndpointModal(null)}
         onCreated={openEndpoint}
       />
-      <CollectionSettingsModal
+
+      <VariableEditModal
         workspaceId={workspaceId}
-        collection={current}
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
+        name={variableEdit}
+        onClose={() => setVariableEdit(null)}
       />
+      {dialog}
     </Group>
   )
 }

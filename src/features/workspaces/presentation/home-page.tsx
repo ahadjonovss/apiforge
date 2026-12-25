@@ -4,6 +4,7 @@ import { Folder, Plus, Search, Trash2, Users } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import { EntityTile } from '@/shared/ui/entity-tile'
+import { useConfirm } from '@/shared/ui/confirm-dialog'
 import { useAuthStore } from '@/features/auth'
 import { useWorkspacesStore } from './workspaces-store'
 import { WorkspaceFormDialog } from './workspace-form-dialog'
@@ -20,6 +21,7 @@ export function HomePage() {
   const loadWorkspaces = useWorkspacesStore((state) => state.loadWorkspaces)
   const removeWorkspace = useWorkspacesStore((state) => state.removeWorkspace)
 
+  const { ask, dialog } = useConfirm()
   const [creating, setCreating] = useState(false)
   const [search, setSearch] = useState('')
 
@@ -131,7 +133,13 @@ export function HomePage() {
                 {workspace.ownerId === user?.id && (
                   <button
                     type="button"
-                    onClick={() => void removeWorkspace(workspace.id)}
+                    onClick={() =>
+                      ask({
+                        title: t('confirm.deleteWorkspace', { name: workspace.name }),
+                        description: t('confirm.deleteWorkspaceHint'),
+                        onConfirm: () => removeWorkspace(workspace.id),
+                      })
+                    }
                     aria-label={t('common.delete')}
                     className="absolute bottom-3 right-3 rounded p-1 text-muted-foreground opacity-0 transition hover:bg-accent hover:text-destructive group-hover:opacity-100"
                   >
@@ -156,6 +164,7 @@ export function HomePage() {
       </div>
 
       <WorkspaceFormDialog open={creating} onClose={() => setCreating(false)} />
+      {dialog}
     </div>
   )
 }

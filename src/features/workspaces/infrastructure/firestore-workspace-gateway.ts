@@ -34,6 +34,7 @@ function toWorkspace(id: string, data: DocumentData): Workspace {
     name: data.name ?? '',
     description: data.description ?? '',
     ...readAppearance(data, WORKSPACE_APPEARANCE),
+    docs: data.docs ?? '',
     ownerId: data.ownerId ?? '',
     memberIds: data.memberIds ?? [],
     createdAt: data.createdAt ?? 0,
@@ -105,6 +106,7 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
         description,
         icon,
         color,
+        docs: '',
         ownerId: owner.id,
         memberIds: [owner.id],
         createdAt: now,
@@ -116,6 +118,7 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
         description: workspace.description,
         icon,
         color,
+        docs: workspace.docs,
         ownerId: workspace.ownerId,
         memberIds: workspace.memberIds,
         createdAt: now,
@@ -151,6 +154,14 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
   async remove(workspaceId) {
     try {
       await deleteDoc(doc(db, WORKSPACES, workspaceId))
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
+  async saveDocs(workspaceId, docs) {
+    try {
+      await updateDoc(doc(db, WORKSPACES, workspaceId), { docs, updatedAt: Date.now() })
     } catch (error) {
       throw toDataFailure(error)
     }
@@ -195,6 +206,14 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
       })
 
       return member
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
+  async changeRole(workspaceId, userId, role) {
+    try {
+      await updateDoc(doc(db, WORKSPACES, workspaceId, MEMBERS, userId), { role })
     } catch (error) {
       throw toDataFailure(error)
     }

@@ -7,8 +7,8 @@ import { DataErrorNote } from '@/shared/ui/data-error-note'
 import { Segmented } from '@/shared/ui/segmented'
 import { entityTone } from '@/shared/ui/entity-tone'
 import { cn } from '@/core/lib/cn'
-import { useAuthStore } from '@/features/auth'
-import { canManage, type WorkspaceRole } from '../domain/workspace'
+import type { WorkspaceRole } from '../domain/workspace'
+import { useWorkspaceActions } from './use-workspace-actions'
 import { RoleBadge } from './role-badge'
 import { useWorkspacesStore } from './workspaces-store'
 import { useT } from '@/app/providers/i18n-provider'
@@ -17,21 +17,18 @@ type Filter = 'all' | WorkspaceRole
 
 export function MembersTab({ workspaceId }: { workspaceId: string }) {
   const t = useT()
-  const user = useAuthStore((state) => state.user)
-  const current = useWorkspacesStore((state) => state.current)
   const members = useWorkspacesStore((state) => state.members)
   const teams = useWorkspacesStore((state) => state.teams)
   const pending = useWorkspacesStore((state) => state.pending)
   const error = useWorkspacesStore((state) => state.error)
   const addMember = useWorkspacesStore((state) => state.addMember)
-  const removeMember = useWorkspacesStore((state) => state.removeMember)
+  const changeMemberRole = useWorkspacesStore((state) => state.changeMemberRole)
+  const actions = useWorkspaceActions(workspaceId)
 
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<'admin' | 'member'>('member')
-
-  const owner = current ? canManage(current, user?.id ?? null) : false
 
   const visible = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -72,6 +69,7 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
         />
       </div>
 
+      {actions.manages && (
       <form
         onSubmit={invite}
         className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3"
@@ -98,6 +96,7 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
           {t('common.add')}
         </Button>
       </form>
+      )}
 
       <DataErrorNote error={error} />
 
@@ -114,7 +113,7 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
           </p>
         )}
         {visible.map((member) => {
-          const memberTeams = teams.filter((team) => team.memberIds.includes(member.userId))
+          const memberTeams = teams.filter((team) => team.members[member.userId])
           return (
             <div
               key={member.id}
@@ -149,25 +148,49 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
                 ))}
               </div>
               <div>
-                <RoleBadge role={member.role} />
+                {actions.owner && member.role !== 'owner' ? (
+                  <select
+                    value={member.role}
+                    onChange={(event) =>
+                      void changeMemberRole(
+                        workspaceId,
+                        member.userId,
+                        event.target.value as 'admin' | 'member',
+                      )
+                    }
+                    className="rounded border border-border bg-card px-1.5 py-0.5 text-[11px] outline-none focus:ring-1 focus:ring-ring"
+                  >
+                    <option value="admin">{t('role.admin')}</option>
+                    <option value="member">{t('role.member')}</option>
+                  </select>
+                ) : (
+                  <RoleBadge role={member.role} />
+                )}
               </div>
               <div>
-                {owner && member.role !== 'owner' && (
-                  <ActionMenu
-                    items={[
-                      {
-                        label: t('workspace.removeMember'),
-                        onSelect: () => void removeMember(workspaceId, member.userId),
-                        destructive: true,
-                      },
-                    ]}
-                  />
-                )}
+                <ActionMenu
+                  items={[
+                    {
+                      label: t('access.title'),
+                      onSelect: () => actions.showAccess({ type: 'user', id: member.userId }),
+                    },
+                    ...(actions.owner && member.role !== 'owner'
+                      ? [
+                          {
+                            label: t('workspace.removeMember'),
+                            onSelect: () => actions.removeMember(member),
+                            destructive: true,
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
               </div>
             </div>
           )
         })}
       </div>
+      {actions.overlays}
     </div>
   )
 }

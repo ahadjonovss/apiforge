@@ -3,6 +3,7 @@ import { COLLECTION_APPEARANCE } from '@/core/domain/entity-appearance'
 import { EntityFormDialog } from '@/shared/ui/entity-form-dialog'
 import { collectionSchema } from '@/features/collections/application/schemas'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
+import { useAuthStore } from '@/features/auth'
 import { useWorkspacesStore } from './workspaces-store'
 import { useT } from '@/app/providers/i18n-provider'
 
@@ -48,6 +49,7 @@ export function CollectionFormDialog({
   const pending = useCollectionsStore((state) => state.pending)
   const error = useCollectionsStore((state) => state.error)
   const createCollection = useCollectionsStore((state) => state.createCollection)
+  const user = useAuthStore((state) => state.user)
   const [teamId, setTeamId] = useState('')
 
   return (
@@ -69,7 +71,7 @@ export function CollectionFormDialog({
       extra={<TeamSelect value={teamId} onChange={setTeamId} />}
       onClose={onClose}
       onSubmit={async (values) => {
-        const created = await createCollection(workspaceId, values, teamId || null)
+        const created = await createCollection(workspaceId, values, teamId || null, user?.id ?? '')
         if (created) setTeamId('')
         return created !== null
       }}

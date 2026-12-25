@@ -44,7 +44,7 @@ function Section({
 }
 
 function IdentityCard() {
-  const { t, locale } = useI18n()
+  const t = useT()
   const user = useAuthStore((state) => state.user)
   const pending = useAuthStore((state) => state.pending)
   const sendEmailVerification = useAuthStore((state) => state.sendEmailVerification)
@@ -104,11 +104,11 @@ function IdentityCard() {
           </div>
           <div className="flex justify-between gap-2">
             <dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t('profile.createdAt')}</dt>
-            <dd>{formatDateTime(user.createdAt, locale)}</dd>
+            <dd>{formatDateTime(user.createdAt)}</dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt className="shrink-0 whitespace-nowrap text-muted-foreground">{t('profile.lastSignIn')}</dt>
-            <dd>{formatDateTime(user.lastSignInAt, locale)}</dd>
+            <dd>{formatDateTime(user.lastSignInAt)}</dd>
           </div>
         </dl>
       </div>

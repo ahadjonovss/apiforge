@@ -1,27 +1,34 @@
 import { useState } from 'react'
 import CodeMirror from '@uiw/react-codemirror'
 import { json } from '@codemirror/lang-json'
+import { xml } from '@codemirror/lang-xml'
+import { html } from '@codemirror/lang-html'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { Send, Loader2 } from 'lucide-react'
 import { cn } from '@/core/lib/cn'
 import { HTTP_METHODS, type HttpMethod } from '@/core/domain/http'
 import { KeyValueEditor } from '@/shared/ui/key-value-editor'
 import { METHOD_CLASS } from '@/shared/ui/method-class'
+import { VariableInput } from '@/shared/ui/variable-input'
 import { useTheme } from '@/app/providers/theme-provider'
 import { useTabsStore, type Tab } from '@/features/tabs'
 import type { BodyMode } from '../domain/request'
 import { interpolate } from '../application/interpolate'
 import { AuthEditor } from './auth-editor'
+import { BinaryEditor } from './binary-editor'
+import { FormDataEditor } from './form-data-editor'
 import { CaptureEditor } from './capture-editor'
+import { ScriptEditor } from './script-editor'
 import { InheritedHeaders } from './inherited-headers'
+import { useVariables } from './use-variables'
 import { useT } from '@/app/providers/i18n-provider'
 
 const ABSOLUTE_URL = /^[a-z][a-z0-9+.-]*:\/\//i
 
-const SECTIONS = ['Params', 'Headers', 'Body', 'Auth', 'Capture'] as const
+const SECTIONS = ['Params', 'Headers', 'Body', 'Auth', 'Capture', 'Script'] as const
 type Section = (typeof SECTIONS)[number]
 
-const BODY_MODES: BodyMode[] = ['none', 'json', 'raw', 'urlencoded', 'form-data']
+const BODY_MODES: BodyMode[] = ['none', 'json', 'raw', 'urlencoded', 'form-data', 'binary']
 
 function enabledCount(rows: { enabled: boolean; key: string }[]): number {
   return rows.filter((row) => row.enabled && row.key.trim() !== '').length
@@ -58,6 +65,11 @@ function SectionBadge({ section, request }: { section: Section; request: Tab['re
     )
   }
 
+  if (section === 'Script') {
+    if (!request.script.trim()) return null
+    return <span className="ml-1.5 inline-block size-1.5 rounded-full bg-primary align-middle" />
+  }
+
   const active = request.captures.filter((rule) => rule.enabled).length
   if (active === 0) return null
   return (
@@ -67,7 +79,23 @@ function SectionBadge({ section, request }: { section: Section; request: Tab['re
   )
 }
 
-export function RequestPanel({ tab }: { tab: Tab }) {
+const RAW_LANGUAGES = ['json', 'xml', 'html', 'text'] as const
+type RawLanguage = (typeof RAW_LANGUAGES)[number]
+
+function languageExtension(language: RawLanguage) {
+  if (language === 'json') return [json()]
+  if (language === 'xml') return [xml()]
+  if (language === 'html') return [html()]
+  return []
+}
+
+export function RequestPanel({
+  tab,
+  onEditVariable,
+}: {
+  tab: Tab
+  onEditVariable?: (name: string) => void
+}) {
   const t = useT()
   const [section, setSection] = useState<Section>('Params')
   const patchRequest = useTabsStore((state) => state.patchRequest)
@@ -79,6 +107,7 @@ export function RequestPanel({ tab }: { tab: Tab }) {
   const resolvedUrl = interpolate(request.url, scope).trim()
   const resolvedBase = interpolate(tab.inherited?.baseUrl ?? '', scope).trim()
   const prefix = resolvedBase && !ABSOLUTE_URL.test(resolvedUrl) ? resolvedBase : ''
+  const variables = useVariables(tab.inherited, onEditVariable)
 
   return (
     <div className="flex h-full flex-col">
@@ -109,15 +138,18 @@ export function RequestPanel({ tab }: { tab: Tab }) {
               <span className="truncate">{prefix}</span>
             </span>
           )}
-          <input
+          <VariableInput
             value={request.url}
-            onChange={(event) => patchRequest(tab.id, { url: event.target.value })}
+            onValueChange={(url) => patchRequest(tab.id, { url })}
             onKeyDown={(event) => {
               if (event.key === 'Enter') void send(tab.id)
             }}
             placeholder={prefix ? t('request.pathPlaceholder') : t('request.urlPlaceholder')}
-            spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent px-3 py-1.5 font-mono text-xs outline-none"
+            lookup={variables.lookup}
+            labels={variables.labels}
+            onEditVariable={onEditVariable}
+            wrapperClassName="min-w-0 flex-1"
+            className="px-3 py-1.5 font-mono text-xs"
           />
         </div>
 
@@ -160,6 +192,8 @@ export function RequestPanel({ tab }: { tab: Tab }) {
           <KeyValueEditor
             rows={request.params}
             onChange={(params) => patchRequest(tab.id, { params })}
+            variables={variables}
+            onEditVariable={onEditVariable}
           />
         )}
 
@@ -169,6 +203,8 @@ export function RequestPanel({ tab }: { tab: Tab }) {
             <KeyValueEditor
               rows={request.headers}
               onChange={(headers) => patchRequest(tab.id, { headers })}
+              variables={variables}
+              onEditVariable={onEditVariable}
             />
           </>
         )}
@@ -195,11 +231,40 @@ export function RequestPanel({ tab }: { tab: Tab }) {
               ))}
             </div>
 
+            {request.body.mode === 'raw' && (
+              <div className="flex items-center gap-2 border-b border-border px-3 py-1.5">
+                <span className="text-[11px] text-muted-foreground">{t('body.language')}</span>
+                <select
+                  value={request.body.rawLanguage ?? 'text'}
+                  onChange={(event) =>
+                    patchRequest(tab.id, {
+                      body: {
+                        ...request.body,
+                        rawLanguage: event.target.value as RawLanguage,
+                      },
+                    })
+                  }
+                  className="rounded border border-border bg-card px-1.5 py-0.5 text-[11px] outline-none focus:ring-1 focus:ring-ring"
+                >
+                  {RAW_LANGUAGES.map((language) => (
+                    <option key={language} value={language}>
+                      {t(`body.lang.${language}` as never)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {(request.body.mode === 'json' || request.body.mode === 'raw') && (
               <CodeMirror
                 value={request.body.raw ?? ''}
                 onChange={(raw) => patchRequest(tab.id, { body: { ...request.body, raw } })}
-                extensions={request.body.mode === 'json' ? [json()] : []}
+                extensions={[
+                  ...(request.body.mode === 'json'
+                    ? [json()]
+                    : languageExtension(request.body.rawLanguage ?? 'text')),
+                  ...variables.extension,
+                ]}
                 theme={resolved === 'dark' ? oneDark : 'light'}
                 height="100%"
                 className="min-h-0 flex-1 text-xs"
@@ -216,11 +281,9 @@ export function RequestPanel({ tab }: { tab: Tab }) {
               />
             )}
 
-            {request.body.mode === 'form-data' && (
-              <div className="p-4 text-xs text-muted-foreground">
-                {t('request.formDataMissing')}
-              </div>
-            )}
+            {request.body.mode === 'form-data' && <FormDataEditor tab={tab} />}
+
+            {request.body.mode === 'binary' && <BinaryEditor tab={tab} />}
 
             {request.body.mode === 'none' && (
               <div className="p-4 text-xs text-muted-foreground">
@@ -233,6 +296,8 @@ export function RequestPanel({ tab }: { tab: Tab }) {
         {section === 'Auth' && <AuthEditor tab={tab} />}
 
         {section === 'Capture' && <CaptureEditor tab={tab} />}
+
+        {section === 'Script' && <ScriptEditor tab={tab} />}
       </div>
     </div>
   )

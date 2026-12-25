@@ -7,28 +7,92 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isMember(workspace) {
-      return isSignedIn() && request.auth.uid in workspace.data.memberIds;
+    function workspaceOf(workspaceId) {
+      return get(/databases/$(database)/documents/workspaces/$(workspaceId));
+    }
+
+    function isMemberOf(workspaceId) {
+      return isSignedIn() && request.auth.uid in workspaceOf(workspaceId).data.memberIds;
+    }
+
+    function isOwnerOf(workspaceId) {
+      return isSignedIn() && workspaceOf(workspaceId).data.ownerId == request.auth.uid;
+    }
+
+    function roleIn(workspaceId) {
+      return get(
+        /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)
+      ).data.role;
+    }
+
+    function isAdminOf(workspaceId) {
+      return isOwnerOf(workspaceId) || roleIn(workspaceId) in ['owner', 'admin'];
     }
 
     match /users/{userId} {
       allow read: if isSignedIn();
-      allow write: if isSignedIn() && request.auth.uid == userId;
+      allow write: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.email == request.auth.token.email.lower();
     }
 
     match /workspaces/{workspaceId} {
-      allow read: if isMember(resource);
+      allow read: if isSignedIn() && request.auth.uid in resource.data.memberIds;
       allow create: if isSignedIn()
         && request.resource.data.ownerId == request.auth.uid
         && request.auth.uid in request.resource.data.memberIds;
-      allow update: if isMember(resource)
-        && request.resource.data.ownerId == resource.data.ownerId;
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.memberIds
+        && request.resource.data.ownerId == resource.data.ownerId
+        && (
+          request.resource.data.memberIds == resource.data.memberIds
+          || isAdminOf(workspaceId)
+        );
       allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
 
-      match /{document=**} {
-        allow read, write: if isMember(
-          get(/databases/$(database)/documents/workspaces/$(workspaceId))
-        );
+      match /members/{memberId} {
+        allow read: if isMemberOf(workspaceId);
+        allow create: if isAdminOf(workspaceId);
+        allow delete: if isAdminOf(workspaceId) && resource.data.role != 'owner';
+        allow update: if isAdminOf(workspaceId)
+          && (
+            request.resource.data.role == resource.data.role
+            || (
+              isOwnerOf(workspaceId)
+              && memberId != request.auth.uid
+              && resource.data.role != 'owner'
+              && request.resource.data.role != 'owner'
+            )
+          );
+      }
+
+      match /teams/{teamId} {
+        allow read: if isMemberOf(workspaceId);
+        allow write: if isAdminOf(workspaceId);
+      }
+
+      match /environments/{environmentId} {
+        allow read: if isMemberOf(workspaceId);
+        allow write: if isMemberOf(workspaceId);
+      }
+
+      match /collections/{collectionId} {
+        allow read: if isMemberOf(workspaceId);
+        allow create: if isMemberOf(workspaceId);
+        allow update: if isMemberOf(workspaceId)
+          && (
+            isAdminOf(workspaceId)
+            || request.resource.data.get('access', {}) == resource.data.get('access', {})
+          );
+        allow delete: if isAdminOf(workspaceId);
+
+        match /folders/{folderId} {
+          allow read, write: if isMemberOf(workspaceId);
+        }
+
+        match /endpoints/{endpointId} {
+          allow read, write: if isMemberOf(workspaceId);
+        }
       }
     }
   }

@@ -5,6 +5,7 @@ import { useCollectionsStore } from '@/features/collections/presentation/collect
 import { TeamCard } from './team-card'
 import { TeamFormDialog } from './team-form-dialog'
 import { TeamMembersDialog } from './team-members-dialog'
+import { useWorkspaceActions } from './use-workspace-actions'
 import { useWorkspacesStore } from './workspaces-store'
 import type { Team } from '../domain/team'
 import { useT } from '@/app/providers/i18n-provider'
@@ -13,8 +14,8 @@ export function TeamsTab({ workspaceId }: { workspaceId: string }) {
   const t = useT()
   const teams = useWorkspacesStore((state) => state.teams)
   const members = useWorkspacesStore((state) => state.members)
-  const removeTeam = useWorkspacesStore((state) => state.removeTeam)
   const collections = useCollectionsStore((state) => state.collections)
+  const actions = useWorkspaceActions(workspaceId)
 
   const [search, setSearch] = useState('')
   const [dialog, setDialog] = useState<{ team?: Team } | null>(null)
@@ -38,10 +39,12 @@ export function TeamsTab({ workspaceId }: { workspaceId: string }) {
             className="w-64 rounded-md border border-border bg-card py-1.5 pl-8 pr-3 text-xs outline-none focus:ring-1 focus:ring-ring"
           />
         </label>
-        <Button size="sm" onClick={() => setDialog({})}>
-          <Plus className="size-3.5" />
-          {t('workspace.newTeam')}
-        </Button>
+        {actions.manages && (
+          <Button size="sm" onClick={() => setDialog({})}>
+            <Plus className="size-3.5" />
+            {t('workspace.newTeam')}
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -51,22 +54,25 @@ export function TeamsTab({ workspaceId }: { workspaceId: string }) {
             team={team}
             members={members}
             collections={collections}
-            canManage
+            canManage={actions.manages}
             banner
             onEdit={() => setDialog({ team })}
-            onDelete={() => void removeTeam(workspaceId, team.id)}
+            onDelete={() => actions.deleteTeam(team)}
             onManageMembers={() => setMembersOf(team)}
+            onShowAccess={() => actions.showAccess({ type: 'team', id: team.id })}
           />
         ))}
       </div>
 
-      <button
-        type="button"
-        onClick={() => setDialog({})}
-        className="rounded-xl border border-dashed border-border py-5 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
-      >
-        + {teams.length === 0 ? t('workspace.noTeams') : t('team.createHint')}
-      </button>
+      {actions.manages && (
+        <button
+          type="button"
+          onClick={() => setDialog({})}
+          className="rounded-xl border border-dashed border-border py-5 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+        >
+          + {teams.length === 0 ? t('workspace.noTeams') : t('team.createHint')}
+        </button>
+      )}
 
       <TeamFormDialog
         workspaceId={workspaceId}
@@ -74,7 +80,12 @@ export function TeamsTab({ workspaceId }: { workspaceId: string }) {
         open={dialog !== null}
         onClose={() => setDialog(null)}
       />
-      <TeamMembersDialog team={membersOf} onClose={() => setMembersOf(null)} />
+      <TeamMembersDialog
+        team={membersOf}
+        canManage={actions.manages}
+        onClose={() => setMembersOf(null)}
+      />
+      {actions.overlays}
     </div>
   )
 }

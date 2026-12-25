@@ -100,6 +100,38 @@ IndexedDB'ga tayanadi va u bloklangan muhitlarda (private rejim, ba'zi ichki bra
 headless Chrome) na xato, na javob qaytaradi — bunda ilova abadiy spinnerda qolardi.
 Kechikkan javob kelsa status o'zi to'g'rilanadi.
 
+## Rollar
+
+Ikki daraja, bir-biridan mustaqil:
+
+| Daraja | Qayerda | Qiymatlar |
+|---|---|---|
+| Ish maydoni | `workspaces/{wid}/members/{uid}.role` | `owner`, `admin`, `member` |
+| Jamoa | `teams/{tid}.members[uid]` | `lead`, `member` |
+
+`Team.members` — **map** (`uid → rol`), massiv emas. Ilgari `memberIds: string[]` edi;
+rollar qo'shilganda massiv + rollar ikki manba bo'lib, bir-biridan uzilib ketardi.
+Gateway eski massivni o'qishda avtomatik map'ga o'giradi, migratsiya skripti kerak emas.
+
+**Qoidalar** (`firestore.rules`), UI emas, haqiqiy chegara:
+
+- jamoalarni yaratish/tahrirlash/o'chirish — `owner` yoki `admin`
+- a'zo qo'shish/chiqarish — `owner` yoki `admin`
+- **rolni o'zgartirish — faqat `owner`**
+- o'z rolini o'zi o'zgartira olmaydi (aks holda oxirgi admin o'zini tushirib,
+  ish maydonini boshqaruvsiz qoldirardi)
+- `owner` roli boshqaga berilmaydi va o'chirilmaydi
+- **`memberIds` ni faqat `owner`/`admin` o'zgartiradi** — ilgari har qanday a'zo uni
+  qayta yozib, owner'ni ham ro'yxatdan chiqarib yuborishi mumkin edi (keyin owner
+  o'z ish maydonini ham o'qiy olmay qolardi). Boshqa maydonlar (nom, hujjat) a'zoga
+  ochiq, chunki `memberIds` o'zgarmagan update ruxsat etiladi.
+- a'zolar hamma narsani o'qiy oladi
+
+`users/{uid}` ga yozishda `email` **auth tokenidagi email bilan mos** kelishi shart.
+Aks holda foydalanuvchi o'z hujjatiga begona email yozib qo'yishi mumkin edi, va
+o'sha odamni taklif qilgan admin `findByEmail` orqali hujumchining `uid` ini olib,
+uni ish maydoniga qo'shib yuborardi.
+
 ## Ma'lumot modeli
 
 ```
@@ -161,7 +193,92 @@ katalogda faqat email, ism va avatar bor.
 so'raladi — bu kompozit indeks talab qiladi, u `firestore.indexes.json` da.
 Emulyator indekssiz ham ishlaydi, real Firestore esa yo'q.
 
+## Body turlari va fayllar
+
+Qo'llab-quvvatlanadi: `none`, `json`, `raw` (json/xml/html/text tanlanadi),
+`urlencoded`, `form-data` (matn va fayl maydonlari), `binary`.
+
+**Fayllar `RequestDef` da saqlanmaydi.** Brauzerdagi `File` obyektini Firestore'ga
+yozib bo'lmaydi, shuning uchun hujjatda faqat maydon nomi va `fileName` qoladi;
+faylning o'zi `Tab.files` da, ya'ni sessiyada yashaydi. Sahifa yangilangach
+foydalanuvchi qayta tanlaydi — UI buni ochiq aytadi (`body.fileHint`,
+«qayta tanlang» belgisi).
+
+`buildHttpCall` fayllarni to'rtinchi argument sifatida oladi (`files`), ular
+`SendOptions.files` orqali `tabs-store` dan keladi. Binary fayl `BINARY_FILE_KEY`
+kaliti bilan, form-data fayllari esa maydon `id` si bilan saqlanadi.
+
+Fayl tanlanmagan `file` maydoni **jimgina tushib qoladi** — bo'sh qiymat
+yuborilmaydi, chunki bu serverda ko'pincha validatsiya xatosiga aylanadi.
+
+`form-data` da `Content-Type` ataylab o'chiriladi: boundary'ni brauzer o'zi
+qo'yadi. `binary` da esa fayl turidan olinadi, agar qo'lda yozilmagan bo'lsa.
+
+## Konfiguratsiya qayerda turadi
+
+Firebase web konfiguratsiyasi `core/config/firebase-config.ts` da, `.env` faqat
+ustidan yozadi. Sabab: Vercel repodagi `.env.*` fayllarini build'ga bermaydi,
+faqat dashboard'dagi o'zgaruvchilarni beradi — bo'sh `apiKey` esa
+`auth/invalid-api-key` bilan butun ilovani ishga tushirmay qo'yadi.
+
+Bu qiymatlar maxfiy emas: ular baribir klient bundle'iga tushadi, himoya esa
+`firestore.rules` va Auth orqali. Shu sababli ularni kodda saqlash xavf emas,
+lekin deploy'ni bitta tashqi sozlamaga bog'liqlikdan xalos qiladi.
+
+Xuddi shunday, `VITE_PROXY_PATH` berilmasa production build `/api/proxy` ni
+ishlatadi.
+
 ## Proxy
+
+Ikki implementatsiya, bitta shartnoma (`?target=…`, xato `x-apiforge-proxy-error`
+va `x-apiforge-error-code` bilan):
+
+| Muhit | Yo'l | Qayerda |
+|---|---|---|
+| dev server | `/__apiforge_proxy` | `vite.config.ts` plagini |
+| Vercel | `/api/proxy` | `api/proxy.ts` serverless funksiya |
+
+Tanlovni `VITE_PROXY_PATH` qiladi; bo'sh bo'lsa to'g'ridan-to'g'ri `fetch`.
+
+**Lokal manzillar proxy'dan chetlab o'tadi.** Deploy qilingan ilovada target
+`localhost`, `*.localhost`, `*.internal` yoki private IP bo'lsa (`core/domain/host.ts`
+dagi `isLocalHost`), so'rov proxy'siz, to'g'ridan-to'g'ri brauzerdan yuboriladi.
+Sababi oddiy: Vercel'dagi funksiya foydalanuvchining mashinasidagi `localhost` ga
+baribir yeta olmaydi — u faqat o'z konteyneridagi loopback'ni ko'rardi, shuning
+uchun guard uni bloklaydi. Brauzer esa aynan o'sha mashinada. Bunda shart faqat
+bitta: lokal server CORS sarlavhalarini qaytarsin — bo'lmasa `error.*.local`
+xatosi shuni aytadi. Dev server'da bu chetlab o'tish yo'q, chunki vite plagini
+lokal manzilga o'zi yetib boradi va CORS umuman kerak bo'lmaydi.
+
+**Vercel proxy'sida SSRF himoyasi shart**, chunki u ochiq internetda turadi.
+`api/_guard.ts` sof funksiya — shuning uchun sinaladi. Ikki qatlam: URL tekshiruvi
+(protokol, `localhost`, private IP literal) va DNS'dan keyin **yechilgan IP**
+tekshiruvi — ommaviy domen private manzilga ishora qilishi mumkin. DNS xato bersa
+manzil **rad etiladi** (fail-closed). Redirect'lar qo'lda kuzatiladi va har bir hop
+qayta tekshiriladi; aks holda ochiq redirect butun himoyani bir qadamda chetlab
+o'tardi. Method 303/POST-redirect'da GET'ga tushganda body va `content-type`
+tashlab yuboriladi — aks holda `fetch` "GET cannot have body" deb yiqilardi.
+
+**Javob hech qachon brauzerda render qilinmaydi.** Target'ning `content-type` i
+`x-apiforge-content-type` ga ko'chiriladi, o'rniga `application/octet-stream` +
+`nosniff` + `content-security-policy: sandbox` qo'yiladi. Sababi: `/api/proxy?target=…`
+ga to'g'ridan-to'g'ri o'tish mumkin, va target HTML qaytarsa u **apiforge.uz origin'ida**
+ishga tushardi — ya'ni Firebase tokeni va localStorage hujumchi qo'lida bo'lardi.
+Klient haqiqiy turni `x-apiforge-content-type` dan tiklaydi.
+
+Shu sababdan `set-cookie`, `strict-transport-security`, `clear-site-data` va
+`content-security-policy` ham uzatilmaydi: ular target'niki bo'lsa ham **bizning
+domenimizga** ta'sir qilardi.
+
+**Proxy anonim emas.** Klient `x-apiforge-token` da Firebase ID tokenini yuboradi,
+`api/_auth.ts` esa uni Google'ning JWKS'i orqali tekshiradi (RS256, `aud` = project id,
+`iss`, `exp`). Tokensiz so'rov 401 va `x-apiforge-error-code: UNAUTHORIZED` oladi.
+Sababi: aks holda apiforge.uz istalgan odam uchun ochiq relay bo'lardi. Token faqat
+proxy yo'liga yuboriladi — to'g'ridan-to'g'ri `fetch` da hech qachon, aks holda u
+begona serverga sizib ketardi. Dev server plagini token talab qilmaydi (u localhost).
+Ruxsat etilgan project id'lar `APIFORGE_PROJECT_IDS` env'ida, standarti
+`apiforge-prod,apiforge-dev`.
+
 
 Dev server'da so'rov `vite.config.ts` dagi `apiforge-dev-proxy` plagini orqali o'tadi
 (`/__apiforge_proxy?target=…`), shuning uchun CORS to'sqinlik qilmaydi. Yo'nalishni
@@ -192,6 +309,47 @@ collections'ga bog'lanmaydi, aksincha collections tabs'dan o'qiydi.
 Yo'l sintaksisi: `access_token`, `data.tokens.0.access`, `data.tokens[1].access`,
 `$.` prefiksi ham qabul qilinadi.
 
+## Javobdan keyingi skript
+
+Capture deklarativ va shartsiz — shart, hisob-kitob yoki formatlash kerak bo'lganda
+`RequestDef.script` ishlatiladi: javob kelgandan keyin ishlaydigan JS.
+
+| Fayl | Vazifa |
+|---|---|
+| `domain/script.ts` | `ScriptRunner` porti, `ScriptInput` / `ScriptOutcome` |
+| `application/run-script.ts` | use case: kod bo'sh bo'lsa umuman ishga tushmaydi |
+| `infrastructure/script-worker.ts` | sandbox — skript aynan shu yerda bajariladi |
+| `infrastructure/worker-script-runner.ts` | Worker'ni yaratadi, timeout'da terminate qiladi |
+
+**Sandbox — Web Worker, har safar yangisi.** Sababi ikkita. Birinchisi, worker'da DOM
+yo'q: `document`, `localStorage`, `window` umuman ko'rinmaydi. Ikkinchisi, worker'ni
+**to'xtatib bo'ladi** — cheksiz sikl yozilsa 2 soniyadan keyin `terminate()` qiladi,
+asosiy oqim esa muzlab qolmaydi (shuning uchun `eval` yoki `iframe` emas).
+
+Worker ishga tushishi bilan `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`,
+`importScripts`, `indexedDB`, `caches`, `Worker`, `BroadcastChannel` **o'chiriladi**.
+Oddiy `scope[name] = undefined` yetmaydi: `indexedDB` kabilar prototipda getter
+bo'lgani uchun strict rejimda tayinlash xato beradi — shuning uchun `strip()` prototip
+zanjirini yurib `Reflect.deleteProperty` qiladi. Nega muhim: Firebase auth tokeni
+IndexedDB'da yotadi, skriptlar esa import qilingan kolleksiya bilan **birovdan**
+kelishi mumkin — o'qish ham, jo'natish ham yopiladi.
+
+Skript ko'radigan yuza ataylab kichik: `af.response` (status, ok, body, `json()`,
+`header()`, durationMs), `af.request`, `af.vars.get/set` va `console`. Kod
+`AsyncFunction` bilan chaqiriladi, ya'ni `await` ishlaydi.
+
+Natija — `ScriptOutcome`: yozilgan o'zgaruvchilar, loglar, xato va `timedOut`.
+Xato bo'lganda **undan oldin yozilganlar saqlanib qoladi** (Postman ham shunday),
+xato esa javob panelida ko'rinadi — jimgina yo'qolish yo'q.
+
+`tabs-store.send` skript o'zgaruvchilarini capture natijasining **ustiga** qo'shadi,
+shuning uchun ikkalasi ham bitta yo'ldan (`captureVariables`) to'plam o'zgaruvchilariga
+yoziladi va nomlar to'qnashsa skriptniki g'olib bo'ladi.
+
+Postman import'i skriptlarni hamon ogohlantirish bilan tashlab yuboradi: ular `pm.*`
+API'siga yozilgan, bizniki esa `af.*` — jimgina ko'chirish ishlamaydigan kod hosil
+qilardi.
+
 ## Avtomatik saqlash
 
 Endpoint tahrirlanganda 800ms tinchlikdan keyin o'zi saqlanadi. Qo'lda "Saqlash"
@@ -213,6 +371,21 @@ boshqa tugmalarni "yuklanmoqda" holatiga tushirardi va `run()` ichidagi
 
 Collection bosh sahifasi bundan mustasno — u ochiq tahrir rejimiga
 (Saqlash/Bekor) ega, ya'ni foydalanuvchi ataylab kiradi va chiqadi.
+
+**To'plam sozlamalari — modal emas, alohida sahifa:**
+`/workspace/$workspaceId/collection/$collectionId/settings`. Fayl nomidagi pastki
+chiziq (`$collectionId_.settings.tsx`) TanStack'ga "ichma-ich qilma" deydi — aks
+holda sahifa collection sahifasining ichiga `Outlet` bo'lib tushardi. Sabab:
+sozlamalarda to'rtta blok bor (asosiy, auth, o'zgaruvchilar, headerlar) va ular
+modal ichida 70vh ga siqilib, o'zgaruvchilar jadvali ikki qatorga qisilardi.
+Sahifada har blok karta, maydonlar keng, Saqlash/Bekor esa pastda yopishib turadi.
+Saqlangach `navigate` to'plam sahifasiga qaytaradi.
+
+`KeyValueEditor` endi **doim bitta bo'sh qator** ko'rsatadi (ilgari oxirgi qator
+to'lgandagina qo'shilardi — ya'ni saqlangan ro'yxatga yangi qator qo'shish uchun
+avval borini tahrirlash kerak edi). Bo'sh qatorning `id` si `useRef` da turadi va
+faqat u ro'yxatga qo'shilganda yangilanadi, aks holda har render'da yangi `id`
+chiqib, yozayotgan input fokusdan ketardi.
 
 ## Tillar
 
@@ -311,9 +484,17 @@ shu.
 `features/request/application/interpolate.ts` — `{{variable}}` almashtirish. URL, header,
 param, body — hammasida ishlatiladi, `build-http-call` ichida chaqiriladi.
 
-**Ma'lum bo'shliq:** `tabs-store` `sendRequest` ni `scope` uzatmasdan chaqiradi, shuning
-uchun interpolation hozircha hech nima almashtirmaydi. Environment feature'i qo'shilganda
-ulanadi.
+**Almashtirish rekursiv.** O'zgaruvchi qiymatining ichidagi `{{...}}` ham ochiladi
+(`base_url = https://{{domain}}/api`). Ilgari bitta o'tishda ishlangani uchun qiymat
+ichidagi havola xom holida qolib, `{{domain}}` host bo'lib proxy'ga ketardi va u
+"manzil bloklandi" deb rad etardi. Sikl (`a → {{b}} → {{a}}`) `resolving` to'plami
+bilan to'xtatiladi: shu shoxda takrorlangan nom xom matn bo'lib qoladi, rekursiya
+cheksizlikka ketmaydi. `findUnresolved` ham xuddi shunday chuqur yuradi — qiymat
+ichidagi topilmagan nom ham, sikl ham "hal qilinmagan" deb qaytariladi.
+
+Hozircha `scope` faqat to'plam o'zgaruvchilaridan yig'iladi (`send-request` ni
+`options.inherited.variables` bilan). Environment feature'i qo'shilganda ustiga
+`options.scope` qo'shiladi.
 
 ## Identifikatsiya (ikonka va rang)
 

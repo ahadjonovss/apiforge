@@ -11,11 +11,19 @@ import { db } from '@/core/config/firebase'
 import { toDataFailure } from '@/core/domain/data-error'
 import { TEAM_APPEARANCE, readAppearance } from '@/core/domain/entity-appearance'
 import { newId } from '@/core/lib/id'
-import type { Team } from '../domain/team'
+import type { Team, TeamRole } from '../domain/team'
 import type { CreateTeamInput, TeamGateway } from '../domain/workspace-gateway'
 
 const WORKSPACES = 'workspaces'
 const TEAMS = 'teams'
+
+function toMembers(data: DocumentData): Record<string, TeamRole> {
+  if (data.members && typeof data.members === 'object') {
+    return data.members as Record<string, TeamRole>
+  }
+  const legacy: string[] = data.memberIds ?? []
+  return Object.fromEntries(legacy.map((id) => [id, 'member' as TeamRole]))
+}
 
 function toTeam(workspaceId: string, id: string, data: DocumentData): Team {
   return {
@@ -24,7 +32,7 @@ function toTeam(workspaceId: string, id: string, data: DocumentData): Team {
     name: data.name ?? '',
     description: data.description ?? '',
     ...readAppearance(data, TEAM_APPEARANCE),
-    memberIds: data.memberIds ?? [],
+    members: toMembers(data),
     createdAt: data.createdAt ?? 0,
     updatedAt: data.updatedAt ?? 0,
   }
@@ -53,7 +61,7 @@ export const firestoreTeamGateway: TeamGateway = {
         description,
         icon,
         color,
-        memberIds: [],
+        members: {},
         createdAt: now,
         updatedAt: now,
       }
@@ -63,7 +71,7 @@ export const firestoreTeamGateway: TeamGateway = {
         description: team.description,
         icon,
         color,
-        memberIds: team.memberIds,
+        members: team.members,
         createdAt: now,
         updatedAt: now,
       })
@@ -93,10 +101,10 @@ export const firestoreTeamGateway: TeamGateway = {
     }
   },
 
-  async setMembers(workspaceId, teamId, memberIds) {
+  async setMembers(workspaceId, teamId, members) {
     try {
       await updateDoc(doc(db, WORKSPACES, workspaceId, TEAMS, teamId), {
-        memberIds,
+        members,
         updatedAt: Date.now(),
       })
     } catch (error) {

@@ -7,12 +7,18 @@ interface Props {
   open: boolean
   title: string
   description?: string
+  size?: 'md' | 'form' | 'lg'
   onClose: () => void
-  wide?: boolean
   children: ReactNode
 }
 
-export function Modal({ open, title, description, onClose, wide = false, children }: Props) {
+const SIZE = {
+  md: 'max-w-md',
+  form: 'max-w-xl',
+  lg: 'max-w-3xl',
+} as const
+
+export function Modal({ open, title, description, size = 'md', onClose, children }: Props) {
   const t = useT()
   useEffect(() => {
     if (!open) return
@@ -40,7 +46,7 @@ export function Modal({ open, title, description, onClose, wide = false, childre
         aria-label={title}
         className={cn(
           'relative w-full rounded-lg border border-border bg-card p-5 shadow-xl',
-          wide ? 'max-w-xl' : 'max-w-md',
+          SIZE[size],
         )}
       >
         <div className="mb-4 flex items-start justify-between gap-4">

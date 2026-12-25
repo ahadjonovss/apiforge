@@ -104,7 +104,7 @@ function EntityForm({
 
 export function EntityFormDialog({ open, title, description, onClose, ...form }: Props) {
   return (
-    <Modal open={open} title={title} description={description} onClose={onClose} wide>
+    <Modal open={open} title={title} description={description} onClose={onClose} size="form">
       <EntityForm onClose={onClose} {...form} />
     </Modal>
   )
