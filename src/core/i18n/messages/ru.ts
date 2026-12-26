@@ -247,6 +247,8 @@ export const ru: typeof uz = {
   'collection.variables': 'Переменные',
   'collection.variablesHint': 'Используются как {{имя}} в URL, заголовках и теле',
   'collection.commonHeaders': 'Общие заголовки',
+  'collection.variablesEmpty': 'Переменных пока нет',
+  'collection.commonHeadersEmpty': 'Заголовков пока нет',
   'collection.docsEmpty': 'Документация не написана',
   'collection.docsEmptyHint': 'Опишите коллекцию в Markdown — команда начнёт отсюда',
   'collection.startWriting': 'Начать писать',

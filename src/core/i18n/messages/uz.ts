@@ -245,6 +245,8 @@ export const uz = {
   'collection.variables': "O'zgaruvchilar",
   'collection.variablesHint': "URL, header va body ichida {{nom}} ko'rinishida ishlatiladi",
   'collection.commonHeaders': 'Umumiy headerlar',
+  'collection.variablesEmpty': "Hali o'zgaruvchi qo'shilmagan",
+  'collection.commonHeadersEmpty': "Hali header qo'shilmagan",
   'collection.docsEmpty': 'Hujjat yozilmagan',
   'collection.docsEmptyHint': "Markdown formatida to'plam haqida yozing — jamoa shu yerdan boshlaydi",
   'collection.startWriting': 'Yozishni boshlash',

@@ -247,6 +247,8 @@ export const en: typeof uz = {
   'collection.variables': 'Variables',
   'collection.variablesHint': 'Used as {{name}} in the URL, headers and body',
   'collection.commonHeaders': 'Shared headers',
+  'collection.variablesEmpty': 'No variables yet',
+  'collection.commonHeadersEmpty': 'No headers yet',
   'collection.docsEmpty': 'No documentation yet',
   'collection.docsEmptyHint': 'Describe the collection in Markdown — this is where the team starts',
   'collection.startWriting': 'Start writing',

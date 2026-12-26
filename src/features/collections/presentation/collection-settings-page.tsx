@@ -4,6 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, Loader2, Save, Trash2 } from 'lucide-react'
 import type { KeyValue } from '@/core/domain/http'
+import type { MessageKey } from '@/core/i18n/messages/uz'
+import { cn } from '@/core/lib/cn'
 import { Button } from '@/shared/ui/button'
 import { TextField } from '@/shared/ui/text-field'
 import { IconColorPicker } from '@/shared/ui/icon-color-picker'
@@ -25,21 +27,95 @@ import { useT } from '@/app/providers/i18n-provider'
 
 const AUTH_MODES: AuthMode[] = ['none', 'bearer', 'basic', 'apiKey']
 
+const NAV: { id: string; label: MessageKey }[] = [
+  { id: 'basics', label: 'collection.settingsBasics' },
+  { id: 'auth', label: 'collection.settingsAuth' },
+  { id: 'variables', label: 'collection.variables' },
+  { id: 'headers', label: 'collection.commonHeaders' },
+  { id: 'environments', label: 'environment.section' },
+]
+
 function Section({
+  id,
   title,
   description,
+  count,
+  flush = false,
   children,
 }: {
+  id: string
   title: string
   description?: string
+  count?: number
+  flush?: boolean
   children: React.ReactNode
 }) {
   return (
-    <section className="rounded-lg border border-border bg-card p-5">
-      <h2 className="text-sm font-semibold">{title}</h2>
-      {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
-      <div className="mt-4 flex flex-col gap-3">{children}</div>
+    <section
+      id={id}
+      className="scroll-mt-28 rounded-lg border border-border bg-card px-5 py-5 shadow-sm sm:px-6"
+    >
+      <div className="flex items-baseline gap-2">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        {count !== undefined && count > 0 && (
+          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+            {count}
+          </span>
+        )}
+      </div>
+      {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
+      <div className={cn('mt-4', flush ? '-mx-5 sm:-mx-6' : 'flex flex-col gap-4')}>
+        {children}
+      </div>
     </section>
+  )
+}
+
+function Table({
+  empty,
+  children,
+}: {
+  empty: string | null
+  children: React.ReactNode
+}) {
+  return (
+    <>
+      {empty && <p className="px-5 pb-3 text-xs text-muted-foreground sm:px-6">{empty}</p>}
+      <div className="border-y border-border">{children}</div>
+    </>
+  )
+}
+
+function Toolbar({
+  workspaceId,
+  collectionId,
+  name,
+  children,
+}: {
+  workspaceId: string
+  collectionId: string
+  name?: string
+  children?: React.ReactNode
+}) {
+  const t = useT()
+
+  return (
+    <div className="sticky top-0 z-10 -mx-4 mb-6 border-b border-border bg-background px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1">
+          <Link
+            to="/workspace/$workspaceId/collection/$collectionId"
+            params={{ workspaceId, collectionId }}
+            className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground transition hover:text-foreground"
+          >
+            <ArrowLeft className="size-3" />
+            {name ?? t('collection.backToCollection')}
+          </Link>
+          <h1 className="truncate text-base font-semibold">{t('collection.settingsTitle')}</h1>
+        </div>
+        {children}
+      </div>
+    </div>
   )
 }
 
@@ -77,6 +153,9 @@ function SettingsForm({
       enabled: variable.enabled,
     })),
   )
+
+  const filledVariables = variables.filter((row) => row.key.trim() !== '').length
+  const filledHeaders = headers.filter((row) => row.key.trim() !== '').length
 
   const back = () =>
     navigate({
@@ -135,86 +214,133 @@ function SettingsForm({
     if (saved) void back()
   })
 
+  const jump = (id: string) =>
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <Section title={t('collection.settingsBasics')} description={t('collection.settingsHint')}>
-        <IconColorPicker
-          value={{ icon: watch('icon'), color: watch('color') }}
-          onChange={(next) => {
-            setValue('icon', next.icon, { shouldDirty: true })
-            setValue('color', next.color, { shouldDirty: true })
-          }}
-          name={watch('name')}
-          description={watch('description')}
-        />
-        <TextField
-          label={t('common.name')}
-          error={t(errors.name?.message as never)}
-          {...register('name')}
-        />
-        <TextField
-          label={t('common.description')}
-          error={t(errors.description?.message as never)}
-          {...register('description')}
-        />
-        <TextField
-          label={t('collection.baseUrl')}
-          placeholder="https://api.example.com · {{gateway}}"
-          hint={t('collection.baseUrlHint')}
-          error={t(errors.baseUrl?.message as never)}
-          {...register('baseUrl')}
-        />
-      </Section>
-
-      <Section title={t('collection.settingsAuth')} description={t('collection.settingsAuthHint')}>
-        <AuthFields value={auth} modes={AUTH_MODES} onChange={setAuth} />
-      </Section>
-
-      <Section title={t('collection.variables')} description={t('collection.variablesHint')}>
-        <div className="rounded-md border border-border">
-          <KeyValueEditor
-            rows={variables}
-            onChange={setVariables}
-            keyPlaceholder={t('kv.name')}
-            valuePlaceholder={t('kv.valueLabel')}
-          />
-        </div>
-      </Section>
-
-      <Section
-        title={t('collection.commonHeaders')}
-        description={t('collection.commonHeadersHint')}
-      >
-        <div className="rounded-md border border-border">
-          <KeyValueEditor rows={headers} onChange={setHeaders} />
-        </div>
-      </Section>
-
-      <EnvironmentsSection workspaceId={workspaceId} />
-
-      {manages && (
-        <section className="rounded-lg border border-destructive/40 bg-card p-5">
-          <h2 className="text-sm font-semibold text-destructive">
-            {t('collection.dangerZone')}
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t('collection.dangerHint')}</p>
-          <Button variant="destructive" size="sm" className="mt-4" onClick={() => drop()}>
-            <Trash2 className="size-3.5" />
-            {t('collection.delete')}
+    <form onSubmit={onSubmit}>
+      <Toolbar workspaceId={workspaceId} collectionId={collection.id} name={collection.name}>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" type="button" onClick={() => void back()}>
+            {t('common.cancel')}
           </Button>
-        </section>
-      )}
+          <Button type="submit" size="sm" loading={pending}>
+            <Save className="size-3.5" />
+            {t('common.save')}
+          </Button>
+        </div>
+      </Toolbar>
 
-      <DataErrorNote error={error} />
+      <div className="mx-auto flex max-w-5xl gap-8">
+        <nav className="sticky top-24 hidden h-fit w-44 shrink-0 flex-col gap-0.5 lg:flex">
+          {NAV.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => jump(item.id)}
+              className="rounded-md px-2.5 py-1.5 text-left text-xs text-muted-foreground transition hover:bg-accent hover:text-foreground"
+            >
+              {t(item.label)}
+            </button>
+          ))}
+        </nav>
 
-      <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border bg-background/95 py-3 backdrop-blur">
-        <Button variant="ghost" size="sm" type="button" onClick={() => void back()}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" size="sm" loading={pending}>
-          <Save className="size-3.5" />
-          {t('common.save')}
-        </Button>
+        <div className="flex min-w-0 flex-1 flex-col gap-4 pb-10">
+          <Section
+            id="basics"
+            title={t('collection.settingsBasics')}
+            description={t('collection.settingsHint')}
+          >
+            <IconColorPicker
+              value={{ icon: watch('icon'), color: watch('color') }}
+              onChange={(next) => {
+                setValue('icon', next.icon, { shouldDirty: true })
+                setValue('color', next.color, { shouldDirty: true })
+              }}
+              name={watch('name')}
+              description={watch('description')}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField
+                label={t('common.name')}
+                error={t(errors.name?.message as never)}
+                {...register('name')}
+              />
+              <TextField
+                label={t('common.description')}
+                error={t(errors.description?.message as never)}
+                {...register('description')}
+              />
+            </div>
+            <TextField
+              label={t('collection.baseUrl')}
+              placeholder="https://api.example.com · {{gateway}}"
+              hint={t('collection.baseUrlHint')}
+              error={t(errors.baseUrl?.message as never)}
+              {...register('baseUrl')}
+            />
+          </Section>
+
+          <Section
+            id="auth"
+            title={t('collection.settingsAuth')}
+            description={t('collection.settingsAuthHint')}
+          >
+            <AuthFields value={auth} modes={AUTH_MODES} onChange={setAuth} />
+          </Section>
+
+          <Section
+            id="variables"
+            title={t('collection.variables')}
+            description={t('collection.variablesHint')}
+            count={filledVariables}
+            flush
+          >
+            <Table empty={filledVariables === 0 ? t('collection.variablesEmpty') : null}>
+              <KeyValueEditor
+                rows={variables}
+                onChange={setVariables}
+                keyPlaceholder={t('kv.name')}
+                valuePlaceholder={t('kv.valueLabel')}
+              />
+            </Table>
+          </Section>
+
+          <Section
+            id="headers"
+            title={t('collection.commonHeaders')}
+            description={t('collection.commonHeadersHint')}
+            count={filledHeaders}
+            flush
+          >
+            <Table empty={filledHeaders === 0 ? t('collection.commonHeadersEmpty') : null}>
+              <KeyValueEditor rows={headers} onChange={setHeaders} />
+            </Table>
+          </Section>
+
+          <div id="environments" className="scroll-mt-28">
+            <EnvironmentsSection workspaceId={workspaceId} />
+          </div>
+
+          {manages && (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-destructive/40 px-5 py-4 sm:px-6">
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-destructive">
+                  {t('collection.dangerZone')}
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {t('collection.dangerHint')}
+                </p>
+              </div>
+              <Button variant="destructive" size="sm" onClick={() => drop()}>
+                <Trash2 className="size-3.5" />
+                {t('collection.delete')}
+              </Button>
+            </section>
+          )}
+
+          <DataErrorNote error={error} />
+        </div>
       </div>
 
       {dialog}
@@ -229,7 +355,6 @@ export function CollectionSettingsPage({
   workspaceId: string
   collectionId: string
 }) {
-  const t = useT()
   const current = useCollectionsStore((state) => state.current)
   const loading = useCollectionsStore((state) => state.loading)
   const error = useCollectionsStore((state) => state.error)
@@ -243,27 +368,22 @@ export function CollectionSettingsPage({
 
   return (
     <div className="h-full overflow-auto">
-      <div className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
-        <div className="flex items-center justify-between gap-3">
-          <Link
-            to="/workspace/$workspaceId/collection/$collectionId"
-            params={{ workspaceId, collectionId }}
-            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" />
-            {collection?.name ?? t('collection.backToCollection')}
-          </Link>
-          <h1 className="text-sm font-semibold">{t('collection.settingsTitle')}</h1>
-        </div>
-
+      <div className="px-4 pb-6 sm:px-6 lg:px-8">
         {collection ? (
           <SettingsForm key={collection.id} workspaceId={workspaceId} collection={collection} />
-        ) : loading ? (
-          <div className="flex justify-center py-16">
-            <Loader2 className="size-5 animate-spin text-muted-foreground" />
-          </div>
         ) : (
-          <DataErrorNote error={error} />
+          <>
+            <Toolbar workspaceId={workspaceId} collectionId={collectionId} />
+            <div className="mx-auto max-w-5xl">
+              {loading ? (
+                <div className="flex justify-center py-16">
+                  <Loader2 className="size-5 animate-spin text-muted-foreground" />
+                </div>
+              ) : (
+                <DataErrorNote error={error} />
+              )}
+            </div>
+          </>
         )}
       </div>
     </div>
