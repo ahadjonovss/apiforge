@@ -4,7 +4,7 @@ export type CollectionRole = 'viewer' | 'editor' | 'admin'
 
 export const COLLECTION_ROLES: CollectionRole[] = ['viewer', 'editor', 'admin']
 
-export type SubjectType = 'team' | 'user'
+export type SubjectType = 'user'
 
 export interface AccessSubject {
   type: SubjectType
@@ -25,7 +25,6 @@ export interface AccessEntry {
 export interface SubjectGrant {
   collection: ApiCollection
   grant: AccessGrant
-  viaTeamId: string | null
 }
 
 export function grantKey(subject: AccessSubject): string {
@@ -37,7 +36,7 @@ export function parseGrantKey(key: string): AccessSubject | null {
   if (separator < 1) return null
   const type = key.slice(0, separator)
   const id = key.slice(separator + 1)
-  if (!id || (type !== 'team' && type !== 'user')) return null
+  if (!id || type !== 'user') return null
   return { type, id }
 }
 
@@ -61,29 +60,14 @@ export function grantOf(
 export function grantsForSubject(
   collections: ApiCollection[],
   subject: AccessSubject,
-  teamIds: string[] = [],
 ): SubjectGrant[] {
-  const result: SubjectGrant[] = []
-
-  for (const item of collections) {
-    const direct = grantOf(item, subject)
-    if (direct) {
-      result.push({ collection: item, grant: direct, viaTeamId: null })
-      continue
-    }
-
-    if (subject.type !== 'user') continue
-
-    for (const teamId of teamIds) {
-      const inherited = grantOf(item, { type: 'team', id: teamId })
-      if (inherited) {
-        result.push({ collection: item, grant: inherited, viaTeamId: teamId })
-        break
-      }
-    }
-  }
-
-  return result.sort((a, b) => a.grant.addedAt - b.grant.addedAt)
+  return collections
+    .map((item) => {
+      const grant = grantOf(item, subject)
+      return grant ? { collection: item, grant } : null
+    })
+    .filter((entry): entry is SubjectGrant => entry !== null)
+    .sort((a, b) => a.grant.addedAt - b.grant.addedAt)
 }
 
 export type AccessIndex = Record<CollectionRole, string[]>

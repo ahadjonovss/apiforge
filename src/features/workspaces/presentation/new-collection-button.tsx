@@ -4,12 +4,10 @@ import { DropdownButton } from '@/shared/ui/dropdown-button'
 import { ImportDialog } from '@/features/import/presentation/import-dialog'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
 import { CollectionFormDialog } from './collection-form-dialog'
-import { useWorkspacesStore } from './workspaces-store'
 import { useT } from '@/app/providers/i18n-provider'
 
 export function NewCollectionButton({ workspaceId }: { workspaceId: string }) {
   const t = useT()
-  const teams = useWorkspacesStore((state) => state.teams)
   const loadCollections = useCollectionsStore((state) => state.loadCollections)
   const [creating, setCreating] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -41,7 +39,6 @@ export function NewCollectionButton({ workspaceId }: { workspaceId: string }) {
       />
       <ImportDialog
         workspaceId={workspaceId}
-        teams={teams}
         open={importing}
         onClose={() => setImporting(false)}
         onImported={() => void loadCollections(workspaceId)}

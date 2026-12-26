@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ShieldCheck, UserPlus, Users, X } from 'lucide-react'
+import { ShieldCheck, UserPlus, X } from 'lucide-react'
 import { formatDateTime } from '@/core/lib/format'
 import { Button } from '@/shared/ui/button'
 import { useConfirm } from '@/shared/ui/confirm-dialog'
@@ -27,7 +27,6 @@ export function CollectionAccessPanel({
   const { ask, dialog } = useConfirm()
   const user = useAuthStore((state) => state.user)
   const members = useWorkspacesStore((state) => state.members)
-  const teams = useWorkspacesStore((state) => state.teams)
   const currentWorkspace = useWorkspacesStore((state) => state.current)
   const openWorkspace = useWorkspacesStore((state) => state.openWorkspace)
   const pending = useCollectionsStore((state) => state.pending)
@@ -45,9 +44,6 @@ export function CollectionAccessPanel({
   const manages = canManageCollections(members, user?.id ?? null)
 
   const nameOf = (subject: AccessSubject): string => {
-    if (subject.type === 'team') {
-      return teams.find((team) => team.id === subject.id)?.name ?? t('access.unknownTeam')
-    }
     const member = members.find((item) => item.userId === subject.id)
     return member ? member.displayName || member.email : t('access.unknownUser')
   }
@@ -59,7 +55,6 @@ export function CollectionAccessPanel({
   }
 
   const granted = new Set(entries.map((entry) => `${entry.subject.type}:${entry.subject.id}`))
-  const freeTeams = teams.filter((team) => !granted.has(`team:${team.id}`))
   const freeMembers = members.filter((member) => !granted.has(`user:${member.userId}`))
 
   const add = async (subject: AccessSubject) => {
@@ -103,27 +98,6 @@ export function CollectionAccessPanel({
             </select>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <p className="text-[11px] font-medium text-muted-foreground">{t('access.teams')}</p>
-            {freeTeams.length === 0 ? (
-              <p className="text-[11px] text-muted-foreground">{t('access.allTeamsAdded')}</p>
-            ) : (
-              <div className="flex flex-wrap gap-1">
-                {freeTeams.map((team) => (
-                  <button
-                    key={team.id}
-                    type="button"
-                    disabled={pending}
-                    onClick={() => void add({ type: 'team', id: team.id })}
-                    className="flex items-center gap-1 rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground transition hover:border-primary hover:text-foreground disabled:opacity-50"
-                  >
-                    <Users className="size-3" />
-                    {team.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
 
           <div className="flex flex-col gap-1">
             <p className="text-[11px] font-medium text-muted-foreground">{t('access.people')}</p>
@@ -157,13 +131,9 @@ export function CollectionAccessPanel({
               key={`${entry.subject.type}:${entry.subject.id}`}
               className="flex items-center gap-2 px-4 py-2"
             >
-              {entry.subject.type === 'team' ? (
-                <Users className="size-3.5 shrink-0 text-muted-foreground" />
-              ) : (
-                <span className="flex size-3.5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[8px] font-semibold text-primary">
-                  {nameOf(entry.subject).charAt(0).toUpperCase()}
-                </span>
-              )}
+              <span className="flex size-3.5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[8px] font-semibold text-primary">
+                {nameOf(entry.subject).charAt(0).toUpperCase()}
+              </span>
 
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs">{nameOf(entry.subject)}</p>

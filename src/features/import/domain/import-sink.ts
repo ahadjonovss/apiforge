@@ -23,7 +23,6 @@ export interface ImportSink {
     workspaceId: string,
     name: string,
     description: string,
-    teamId: string | null,
   ): Promise<ApiCollection>
   applySettings(
     workspaceId: string,

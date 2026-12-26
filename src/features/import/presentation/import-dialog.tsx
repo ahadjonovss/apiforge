@@ -13,7 +13,6 @@ import { useT } from '@/app/providers/i18n-provider'
 
 interface Props {
   workspaceId: string
-  teams: { id: string; name: string }[]
   open: boolean
   onClose: () => void
   onImported: () => void
@@ -42,7 +41,7 @@ function Warnings({ warnings }: { warnings: ImportWarning[] }) {
   )
 }
 
-export function ImportDialog({ workspaceId, teams, open, onClose, onImported }: Props) {
+export function ImportDialog({ workspaceId, open, onClose, onImported }: Props) {
   const t = useT()
   const navigate = useNavigate()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -50,7 +49,6 @@ export function ImportDialog({ workspaceId, teams, open, onClose, onImported }: 
   const [bundle, setBundle] = useState<ImportBundle>(EMPTY)
   const [conflicts, setConflicts] = useState<Record<string, ExistingEnvironment>>({})
   const [choices, setChoices] = useState<Record<string, ConflictChoice>>({})
-  const [teamId, setTeamId] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [reading, setReading] = useState(false)
@@ -122,7 +120,6 @@ export function ImportDialog({ workspaceId, teams, open, onClose, onImported }: 
     setError(null)
     try {
       const outcome = await importService.apply(workspaceId, bundle, {
-        teamId: teamId || null,
         choices,
         onProgress: setProgress,
       })
@@ -284,19 +281,6 @@ export function ImportDialog({ workspaceId, teams, open, onClose, onImported }: 
 
         {bundle.collections.length > 0 && (
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium">{t('common.team')}</label>
-            <select
-              value={teamId}
-              onChange={(event) => setTeamId(event.target.value)}
-              className="rounded-md border border-border bg-card px-3 py-2 text-xs outline-none focus:ring-1 focus:ring-ring"
-            >
-              <option value="">{t('workspace.unassigned')}</option>
-              {teams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name}
-                </option>
-              ))}
-            </select>
           </div>
         )}
 

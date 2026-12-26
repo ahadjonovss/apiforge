@@ -1,8 +1,7 @@
 import { create } from 'zustand'
 import { DataFailure, type DataErrorDetail } from '@/core/domain/data-error'
-import { teamService, workspaceService } from '../composition'
-import type { TeamValues, WorkspaceValues } from '../application/schemas'
-import type { Team, TeamRole } from '../domain/team'
+import { workspaceService } from '../composition'
+import type { WorkspaceValues } from '../application/schemas'
 import type { Workspace, WorkspaceMember, WorkspaceRole } from '../domain/workspace'
 import type { WorkspaceStats } from '../domain/workspace-gateway'
 
@@ -11,7 +10,6 @@ interface WorkspacesState {
   stats: Record<string, WorkspaceStats>
   current: Workspace | null
   members: WorkspaceMember[]
-  teams: Team[]
   loading: boolean
   pending: boolean
   error: DataErrorDetail | null
@@ -32,17 +30,10 @@ interface WorkspacesState {
 
   addMember: (workspaceId: string, email: string, role: WorkspaceRole) => Promise<boolean>
   removeMember: (workspaceId: string, userId: string) => Promise<boolean>
-
-  createTeam: (workspaceId: string, values: TeamValues) => Promise<boolean>
-  updateTeam: (workspaceId: string, teamId: string, values: TeamValues) => Promise<boolean>
-  removeTeam: (workspaceId: string, teamId: string) => Promise<boolean>
-  setTeamMemberRole: (team: Team, userId: string, role: TeamRole | null) => Promise<boolean>
-  changeMemberRole: (workspaceId: string, userId: string, role: WorkspaceRole) => Promise<boolean>
-  inviteToTeam: (
+  changeMemberRole: (
     workspaceId: string,
-    team: Team,
-    email: string,
-    role: TeamRole,
+    userId: string,
+    role: WorkspaceRole,
   ) => Promise<boolean>
 }
 
@@ -67,12 +58,11 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
   }
 
   async function refreshWorkspace(workspaceId: string) {
-    const [current, members, teams] = await Promise.all([
+    const [current, members] = await Promise.all([
       workspaceService.get(workspaceId),
       workspaceService.listMembers(workspaceId),
-      teamService.list(workspaceId),
     ])
-    set({ current, members, teams })
+    set({ current, members })
   }
 
   return {
@@ -80,7 +70,6 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
     stats: {},
     current: null,
     members: [],
-    teams: [],
     loading: false,
     pending: false,
     error: null,
@@ -175,47 +164,6 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
       run(async () => {
         await workspaceService.removeMember(workspaceId, userId)
         await refreshWorkspace(workspaceId)
-      }),
-
-    createTeam: (workspaceId, values) =>
-      run(async () => {
-        await teamService.create(workspaceId, values)
-        set({ teams: await teamService.list(workspaceId) })
-      }),
-
-    updateTeam: (workspaceId, teamId, values) =>
-      run(async () => {
-        await teamService.update(workspaceId, teamId, values)
-        set({ teams: await teamService.list(workspaceId) })
-      }),
-
-    removeTeam: (workspaceId, teamId) =>
-      run(async () => {
-        await teamService.remove(workspaceId, teamId)
-        set({ teams: await teamService.list(workspaceId) })
-      }),
-
-    setTeamMemberRole: (team, userId, role) =>
-      run(async () => {
-        await teamService.setMemberRole(team, userId, role)
-        set({ teams: await teamService.list(team.workspaceId) })
-      }),
-
-    inviteToTeam: (workspaceId, team, email, role) =>
-      run(async () => {
-        const wanted = email.trim().toLowerCase()
-        let target = get().members.find(
-          (member) => member.email.toLowerCase() === wanted,
-        )
-
-        if (!target) {
-          target = await workspaceService.addMemberByEmail(workspaceId, email, 'member')
-          set({ members: await workspaceService.listMembers(workspaceId) })
-        }
-
-        const fresh = (await teamService.list(workspaceId)).find((item) => item.id === team.id)
-        await teamService.setMemberRole(fresh ?? team, target.userId, role)
-        set({ teams: await teamService.list(workspaceId) })
       }),
 
     changeMemberRole: (workspaceId, userId, role) =>

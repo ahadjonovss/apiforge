@@ -4,7 +4,6 @@ import { useAuthStore } from '@/features/auth'
 import type { AccessSubject } from '@/features/collections/domain/access'
 import type { ApiCollection } from '@/features/collections/domain/collection'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
-import type { Team } from '../domain/team'
 import { canManage, canManageCollections, type WorkspaceMember } from '../domain/workspace'
 import { SubjectAccessDialog } from './subject-access-dialog'
 import { useWorkspacesStore } from './workspaces-store'
@@ -15,8 +14,6 @@ export function useWorkspaceActions(workspaceId: string) {
   const user = useAuthStore((state) => state.user)
   const current = useWorkspacesStore((state) => state.current)
   const members = useWorkspacesStore((state) => state.members)
-  const teams = useWorkspacesStore((state) => state.teams)
-  const removeTeam = useWorkspacesStore((state) => state.removeTeam)
   const removeMember = useWorkspacesStore((state) => state.removeMember)
   const removeCollection = useCollectionsStore((state) => state.removeCollection)
 
@@ -30,12 +27,6 @@ export function useWorkspaceActions(workspaceId: string) {
     owner,
     manages,
     showAccess: setSubject,
-    deleteTeam: (team: Team) =>
-      ask({
-        title: t('confirm.deleteTeam', { name: team.name }),
-        description: t('confirm.deleteTeamHint'),
-        onConfirm: () => removeTeam(workspaceId, team.id),
-      }),
     deleteCollection: (item: ApiCollection) =>
       ask({
         title: t('confirm.deleteCollection', { name: item.name }),
@@ -54,7 +45,6 @@ export function useWorkspaceActions(workspaceId: string) {
         <SubjectAccessDialog
           subject={subject}
           members={members}
-          teams={teams}
           onClose={() => setSubject(null)}
         />
         {dialog}

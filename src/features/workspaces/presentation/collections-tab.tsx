@@ -4,12 +4,10 @@ import { useCollectionsStore } from '@/features/collections/presentation/collect
 import { CollectionCard } from './collection-card'
 import { NewCollectionButton } from './new-collection-button'
 import { useWorkspaceActions } from './use-workspace-actions'
-import { useWorkspacesStore } from './workspaces-store'
 import { useT } from '@/app/providers/i18n-provider'
 
 export function CollectionsTab({ workspaceId }: { workspaceId: string }) {
   const t = useT()
-  const teams = useWorkspacesStore((state) => state.teams)
   const collections = useCollectionsStore((state) => state.collections)
   const endpointCounts = useCollectionsStore((state) => state.endpointCounts)
   const actions = useWorkspaceActions(workspaceId)
@@ -52,7 +50,6 @@ export function CollectionsTab({ workspaceId }: { workspaceId: string }) {
               workspaceId={workspaceId}
               collection={item}
               endpoints={endpointCounts[item.id]}
-              teamName={teams.find((team) => team.id === item.teamId)?.name ?? null}
               canManage={actions.manages}
               onDelete={() => actions.deleteCollection(item)}
             />

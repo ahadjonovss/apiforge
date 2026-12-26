@@ -54,10 +54,10 @@ export const USERS = {
   viewerUser: { role: 'member' as const },
   editorUser: { role: 'member' as const },
   adminUser: { role: 'member' as const },
-  viewerTeam: { role: 'member' as const, teams: ['t-viewers'] },
-  editorTeam: { role: 'member' as const, teams: ['t-editors'] },
-  adminTeam: { role: 'member' as const, teams: ['t-admins'] },
-  backend: { role: 'member' as const, teams: ['t-backend'] },
+  viewerTeam: { role: 'member' as const },
+  editorTeam: { role: 'member' as const },
+  adminTeam: { role: 'member' as const },
+  backend: { role: 'member' as const },
 }
 
 export type UserId = keyof typeof USERS
@@ -85,11 +85,9 @@ export async function seed(env: RulesTestEnvironment, mode: Mode = 'strict') {
     await setDoc(doc(db, 'workspaces', WS), { name: 'WS', ownerId: 'owner', memberIds, ...flag })
 
     for (const [uid, spec] of Object.entries(USERS)) {
-      const teams = 'teams' in spec ? spec.teams : []
       await setDoc(doc(db, 'workspaces', WS, 'members', uid), {
         email: `${uid}@x.test`,
         role: spec.role,
-        teamKeys: teams.map((id) => `team:${id}`),
       })
     }
 
@@ -97,10 +95,10 @@ export async function seed(env: RulesTestEnvironment, mode: Mode = 'strict') {
       'user:viewerUser': grant('viewer'),
       'user:editorUser': grant('editor'),
       'user:adminUser': grant('admin'),
-      'team:t-viewers': grant('viewer'),
-      'team:t-editors': grant('editor'),
-      'team:t-admins': grant('admin'),
-      'team:t-backend': grant('editor'),
+      'user:viewerTeam': grant('viewer'),
+      'user:editorTeam': grant('editor'),
+      'user:adminTeam': grant('admin'),
+      'user:backend': grant('editor'),
     }
     await setDoc(doc(db, 'workspaces', WS, 'collections', OPEN_COLLECTION), collectionDoc(accessA, flag))
 

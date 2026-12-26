@@ -37,7 +37,6 @@ export interface ImportProgress {
 }
 
 export interface ApplyOptions {
-  teamId: string | null
   choices?: Record<string, ConflictChoice>
   onProgress?: (progress: ImportProgress) => void
 }
@@ -179,7 +178,6 @@ export function createImportService(sink: ImportSink) {
           workspaceId,
           plan.collection.name,
           plan.collection.description,
-          options.teamId,
         )
 
         await sink.applySettings(workspaceId, collection.id, {

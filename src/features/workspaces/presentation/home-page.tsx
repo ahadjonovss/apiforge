@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Folder, Plus, Search, Users } from 'lucide-react'
+import { Folder, Plus, Search } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import { EntityTile } from '@/shared/ui/entity-tile'
@@ -113,12 +113,6 @@ export function HomePage() {
                       <span className="flex items-center gap-1">
                         <Folder className="size-3" />
                         {t('workspaces.collectionCount', { count: info.collections })}
-                      </span>
-                    )}
-                    {info && (
-                      <span className="flex items-center gap-1">
-                        <Users className="size-3" />
-                        {t('workspaces.teamCount', { count: info.teams })}
                       </span>
                     )}
                     <span className="ml-auto">

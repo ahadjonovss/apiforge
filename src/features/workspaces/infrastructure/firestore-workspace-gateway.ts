@@ -71,14 +71,12 @@ async function deleteAll(ref: CollectionReference): Promise<void> {
 export const firestoreWorkspaceGateway: WorkspaceGateway = {
   async stats(workspaceId, userId) {
     try {
-      const [collections, teams, member] = await Promise.all([
+      const [collections, member] = await Promise.all([
         getCountFromServer(collection(db, WORKSPACES, workspaceId, 'collections')),
-        getCountFromServer(collection(db, WORKSPACES, workspaceId, 'teams')),
         getDoc(doc(db, WORKSPACES, workspaceId, MEMBERS, userId)),
       ])
       return {
         collections: collections.data().count,
-        teams: teams.data().count,
         role: member.exists() ? (member.data().role ?? 'member') : null,
       }
     } catch (error) {

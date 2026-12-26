@@ -5,10 +5,10 @@ import { createImportService } from './application/import-service'
 import type { ImportSink } from './domain/import-sink'
 
 const sink: ImportSink = {
-  createCollection: (workspaceId, name, description, teamId) =>
+  createCollection: (workspaceId, name, description) =>
     firestoreCollectionGateway.create({
       workspaceId,
-      teamId,
+      teamId: null,
       name,
       description,
       ...COLLECTION_APPEARANCE,

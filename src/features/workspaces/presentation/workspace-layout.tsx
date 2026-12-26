@@ -18,7 +18,6 @@ import { useT } from '@/app/providers/i18n-provider'
 const TABS = [
   { to: '/workspace/$workspaceId', key: 'overview', exact: true },
   { to: '/workspace/$workspaceId/collections', key: 'collections', exact: false },
-  { to: '/workspace/$workspaceId/teams', key: 'teams', exact: false },
   { to: '/workspace/$workspaceId/members', key: 'members', exact: false },
   { to: '/workspace/$workspaceId/docs', key: 'docs', exact: false },
 ] as const
@@ -27,7 +26,6 @@ export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
   const t = useT()
   const current = useWorkspacesStore((state) => state.current)
   const members = useWorkspacesStore((state) => state.members)
-  const teams = useWorkspacesStore((state) => state.teams)
   const error = useWorkspacesStore((state) => state.error)
   const openWorkspace = useWorkspacesStore((state) => state.openWorkspace)
 
@@ -73,7 +71,6 @@ export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
   const ownerName = owner?.displayName || owner?.email || ''
   const counts: Record<string, number | undefined> = {
     collections: collections.length,
-    teams: teams.length,
     members: members.length,
   }
 

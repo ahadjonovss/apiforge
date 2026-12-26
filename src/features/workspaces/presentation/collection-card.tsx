@@ -10,14 +10,12 @@ export function CollectionCard({
   workspaceId,
   collection,
   endpoints,
-  teamName,
   canManage,
   onDelete,
 }: {
   workspaceId: string
   collection: ApiCollection
   endpoints: number | undefined
-  teamName: string | null
   canManage: boolean
   onDelete: () => void
 }) {
@@ -49,9 +47,6 @@ export function CollectionCard({
             >
               {t('workspace.endpointCount', { count: endpoints })}
             </span>
-          )}
-          {teamName && (
-            <span className="truncate text-[11px] text-muted-foreground">{teamName}</span>
           )}
         </div>
       </Link>

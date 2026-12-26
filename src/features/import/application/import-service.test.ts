@@ -76,7 +76,6 @@ describe('apply', () => {
     const bundle = await service.read(files)
     const steps: number[] = []
     const outcome = await service.apply('w1', bundle, {
-      teamId: null,
       onProgress: (progress) => steps.push(progress.done),
     })
 
@@ -98,14 +97,13 @@ describe('apply', () => {
     const bundle = await service.read([files[1]])
 
     const keep = fakeSink(existing)
-    await createImportService(keep.sink).apply('w1', bundle, { teamId: null })
+    await createImportService(keep.sink).apply('w1', bundle, {})
     expect(keep.saved.environments).toHaveLength(1)
     expect(keep.saved.environments[0]).toMatchObject({ id: null, name: 'Staging (2)' })
 
     const overwrite = fakeSink(existing)
     const id = bundle.environments[0].environment.id
     await createImportService(overwrite.sink).apply('w1', bundle, {
-      teamId: null,
       choices: { [id]: 'overwrite' },
     })
     expect(overwrite.saved.environments[0]).toMatchObject({ id: 'old', name: 'Staging' })
@@ -115,7 +113,7 @@ describe('apply', () => {
   it('imports an environment alone without touching collections', async () => {
     const { sink, saved } = fakeSink()
     const service = createImportService(sink)
-    const outcome = await service.apply('w1', await service.read([files[1]]), { teamId: null })
+    const outcome = await service.apply('w1', await service.read([files[1]]), {})
     expect(saved.collections).toEqual([])
     expect(outcome.collectionId).toBeNull()
   })

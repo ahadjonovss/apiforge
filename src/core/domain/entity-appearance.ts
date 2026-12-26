@@ -17,7 +17,6 @@ export interface EntityAppearance {
 }
 
 export const WORKSPACE_APPEARANCE: EntityAppearance = { icon: 'layers', color: 'orange' }
-export const TEAM_APPEARANCE: EntityAppearance = { icon: 'users', color: 'slate' }
 export const COLLECTION_APPEARANCE: EntityAppearance = { icon: 'folder', color: 'blue' }
 
 export function isEntityColor(value: unknown): value is EntityColor {

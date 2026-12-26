@@ -166,13 +166,13 @@ describe('снятие доступа', () => {
     await assertSucceeds(
       updateDoc(doc(admin, ...col()), {
         'access.user:viewerUser': deleteField(),
-        'accessIndex.viewer': ['team:t-viewers'],
+        'accessIndex.viewer': [],
       }),
     )
   })
 })
 
-describe('группа Backend с доступом только к одной коллекции', () => {
+describe('доступ только к одной коллекции', () => {
   test('пишет в коллекцию, где группа в access', async () => {
     const db = dbOf('backend')
     await assertSucceeds(setDoc(doc(db, ...col(OPEN_COLLECTION), 'endpoints', 'be'), { name: 'n', url: '' }))
@@ -214,20 +214,12 @@ describe('существующие защиты не ослаблены', () => 
     await assertFails(updateDoc(doc(dbOf('plain'), 'workspaces', WS, 'members', 'viewerUser'), { role: 'admin' }))
   })
 
-  test('участник не правит teamKeys в карточке участника', async () => {
-    await assertFails(updateDoc(doc(dbOf('plain'), 'workspaces', WS, 'members', 'plain'), { teamKeys: ['team:t-admins'] }))
-  })
-
-  test('админ пространства обновляет teamKeys участника, не трогая роль', async () => {
-    await assertSucceeds(updateDoc(doc(dbOf('admin'), 'workspaces', WS, 'members', 'plain'), { teamKeys: ['team:t-editors'] }))
-  })
-
   test('участник не меняет memberIds пространства', async () => {
     await assertFails(updateDoc(doc(dbOf('plain'), 'workspaces', WS), { memberIds: ['plain'] }))
   })
 
-  test('участник не пишет в команды', async () => {
-    await assertFails(setDoc(doc(dbOf('plain'), 'workspaces', WS, 'teams', 't1'), { name: 'x', members: {} }))
+  test('никто не пишет в удалённую коллекцию команд', async () => {
+    await assertFails(setDoc(doc(dbOf('admin'), 'workspaces', WS, 'teams', 't1'), { name: 'x', members: {} }))
   })
 })
 

@@ -1,22 +1,18 @@
 import { useMemo } from 'react'
-import { Users } from 'lucide-react'
 import { formatDateTime } from '@/core/lib/format'
 import { Modal } from '@/shared/ui/modal'
 import { useT } from '@/app/providers/i18n-provider'
 import { grantsForSubject, type AccessSubject } from '@/features/collections/domain/access'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
-import { teamRoleOf, type Team } from '../domain/team'
 import type { WorkspaceMember } from '../domain/workspace'
 
 export function SubjectAccessDialog({
   subject,
   members,
-  teams,
   onClose,
 }: {
   subject: AccessSubject | null
   members: WorkspaceMember[]
-  teams: Team[]
   onClose: () => void
 }) {
   const t = useT()
@@ -24,21 +20,14 @@ export function SubjectAccessDialog({
 
   const name = useMemo(() => {
     if (!subject) return ''
-    if (subject.type === 'team') {
-      return teams.find((team) => team.id === subject.id)?.name ?? t('access.unknownTeam')
-    }
     const member = members.find((item) => item.userId === subject.id)
     return member ? member.displayName || member.email : t('access.unknownUser')
-  }, [subject, teams, members, t])
+  }, [subject, members, t])
 
-  const grants = useMemo(() => {
-    if (!subject) return []
-    const teamIds =
-      subject.type === 'user'
-        ? teams.filter((team) => teamRoleOf(team, subject.id)).map((team) => team.id)
-        : []
-    return grantsForSubject(collections, subject, teamIds)
-  }, [subject, collections, teams])
+  const grants = useMemo(
+    () => (subject ? grantsForSubject(collections, subject) : []),
+    [subject, collections],
+  )
 
   const actorName = (userId: string): string => {
     if (!userId) return t('access.unknownUser')
@@ -52,9 +41,7 @@ export function SubjectAccessDialog({
     <Modal
       open
       title={t('access.subjectTitle', { name })}
-      description={
-        subject.type === 'team' ? t('access.subjectTeamHint') : t('access.subjectUserHint')
-      }
+      description={t('access.subjectUserHint')}
       onClose={onClose}
     >
       {grants.length === 0 ? (
@@ -70,18 +57,6 @@ export function SubjectAccessDialog({
                     who: actorName(item.grant.addedBy),
                     when: formatDateTime(item.grant.addedAt),
                   })}
-                </p>
-                <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                  {item.viaTeamId ? (
-                    <>
-                      <Users className="size-3" />
-                      {t('access.viaTeam', {
-                        name: teams.find((team) => team.id === item.viaTeamId)?.name ?? '',
-                      })}
-                    </>
-                  ) : (
-                    t('access.direct')
-                  )}
                 </p>
               </div>
 

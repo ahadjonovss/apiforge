@@ -7,8 +7,6 @@ import { ActionMenu } from '@/shared/ui/action-menu'
 import { UserAvatar } from '@/shared/ui/avatar'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import { Segmented } from '@/shared/ui/segmented'
-import { entityTone } from '@/shared/ui/entity-tone'
-import { cn } from '@/core/lib/cn'
 import type { WorkspaceRole } from '../domain/workspace'
 import { useWorkspaceActions } from './use-workspace-actions'
 import { RoleBadge } from './role-badge'
@@ -20,7 +18,6 @@ type Filter = 'all' | WorkspaceRole
 export function MembersTab({ workspaceId }: { workspaceId: string }) {
   const t = useT()
   const members = useWorkspacesStore((state) => state.members)
-  const teams = useWorkspacesStore((state) => state.teams)
   const error = useWorkspacesStore((state) => state.error)
   const changeMemberRole = useWorkspacesStore((state) => state.changeMemberRole)
   const actions = useWorkspaceActions(workspaceId)
@@ -71,9 +68,8 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
       <DataErrorNote error={error} />
 
       <div className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="grid grid-cols-[1.4fr_1fr_120px_32px] gap-3 border-b border-border px-4 py-2.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="grid grid-cols-[1.8fr_120px_32px] gap-3 border-b border-border px-4 py-2.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
           <span>{t('members.member')}</span>
-          <span>{t('members.teams')}</span>
           <span>{t('common.role')}</span>
           <span />
         </div>
@@ -83,11 +79,10 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
           </p>
         )}
         {visible.map((member) => {
-          const memberTeams = teams.filter((team) => team.members[member.userId])
           return (
             <div
               key={member.id}
-              className="grid grid-cols-[1.4fr_1fr_120px_32px] items-center gap-3 border-b border-border px-4 py-3 transition last:border-b-0 hover:bg-accent/50"
+              className="grid grid-cols-[1.8fr_120px_32px] items-center gap-3 border-b border-border px-4 py-3 transition last:border-b-0 hover:bg-accent/50"
             >
               <Link
                 to="/workspace/$workspaceId/member/$memberId"
@@ -108,19 +103,6 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
                   <p className="truncate text-[11px] text-muted-foreground">{member.email}</p>
                 </div>
               </Link>
-              <div className="flex flex-wrap gap-1.5">
-                {memberTeams.map((team) => (
-                  <span
-                    key={team.id}
-                    className={cn(
-                      'rounded-full px-2 py-0.5 text-[11px] font-medium',
-                      entityTone(team.color).soft,
-                    )}
-                  >
-                    {team.name}
-                  </span>
-                ))}
-              </div>
               <div>
                 {actions.owner && member.role !== 'owner' ? (
                   <select

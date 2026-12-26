@@ -1,5 +1,4 @@
 import type { EntityColor } from '@/core/domain/entity-appearance'
-import type { Team, TeamRole } from './team'
 import type { Workspace, WorkspaceMember, WorkspaceRole } from './workspace'
 
 export interface CreateWorkspaceInput {
@@ -23,11 +22,8 @@ export interface WorkspacePatch {
   color: EntityColor
 }
 
-export interface TeamPatch extends WorkspacePatch {}
-
 export interface WorkspaceStats {
   collections: number
-  teams: number
   role: WorkspaceRole | null
 }
 
@@ -46,22 +42,3 @@ export interface WorkspaceGateway {
   changeRole(workspaceId: string, userId: string, role: WorkspaceRole): Promise<void>
 }
 
-export interface CreateTeamInput {
-  workspaceId: string
-  name: string
-  description: string
-  icon: string
-  color: EntityColor
-}
-
-export interface TeamGateway {
-  list(workspaceId: string): Promise<Team[]>
-  create(input: CreateTeamInput): Promise<Team>
-  update(workspaceId: string, teamId: string, patch: TeamPatch): Promise<void>
-  remove(workspaceId: string, teamId: string): Promise<void>
-  setMembers(
-    workspaceId: string,
-    teamId: string,
-    members: Record<string, TeamRole>,
-  ): Promise<void>
-}

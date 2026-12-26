@@ -1,19 +1,14 @@
-import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { BookOpen, FolderOpen, UserIcon, Users, Zap } from 'lucide-react'
+import { BookOpen, FolderOpen, UserIcon, Zap } from 'lucide-react'
 import { UserAvatar } from '@/shared/ui/avatar'
 import { ActionMenu } from '@/shared/ui/action-menu'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
 import { CollectionCard } from './collection-card'
 import { RoleBadge } from './role-badge'
-import { TeamCard } from './team-card'
-import { TeamFormDialog } from './team-form-dialog'
-import { TeamMembersDialog } from './team-members-dialog'
 import { NewCollectionButton } from './new-collection-button'
 import { StatCard } from './workspace-stat-card'
 import { useWorkspaceActions } from './use-workspace-actions'
 import { useWorkspacesStore } from './workspaces-store'
-import type { Team } from '../domain/team'
 import { useT } from '@/app/providers/i18n-provider'
 
 function SectionHeader({
@@ -44,26 +39,21 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
   const t = useT()
   const current = useWorkspacesStore((state) => state.current)
   const members = useWorkspacesStore((state) => state.members)
-  const teams = useWorkspacesStore((state) => state.teams)
 
   const collections = useCollectionsStore((state) => state.collections)
   const endpointCounts = useCollectionsStore((state) => state.endpointCounts)
   const actions = useWorkspaceActions(workspaceId)
 
-  const [teamDialog, setTeamDialog] = useState<{ team?: Team } | null>(null)
-  const [membersOf, setMembersOf] = useState<Team | null>(null)
 
   if (!current) return null
 
   const endpointTotal = Object.values(endpointCounts).reduce((sum, count) => sum + count, 0)
   const shownCollections = collections.slice(0, 4)
-  const shownTeams = teams.slice(0, 4)
 
   return (
     <div className="flex flex-col gap-6">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard icon={FolderOpen} color="blue" value={collections.length} label={t('stat.collections')} />
-        <StatCard icon={Users} color="violet" value={teams.length} label={t('stat.teams')} />
         <StatCard icon={UserIcon} color="emerald" value={members.length} label={t('stat.members')} />
         <StatCard icon={Zap} color="amber" value={endpointTotal} label={t('stat.endpoints')} />
       </div>
@@ -94,7 +84,6 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
                   workspaceId={workspaceId}
                   collection={item}
                   endpoints={endpointCounts[item.id]}
-                  teamName={teams.find((team) => team.id === item.teamId)?.name ?? null}
                   canManage={actions.manages}
                   onDelete={() => actions.deleteCollection(item)}
                 />
@@ -104,40 +93,6 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
 
         </section>
 
-        <section className="flex flex-col gap-3">
-          <SectionHeader title={t('workspace.teams')}>
-            <Link
-              to="/workspace/$workspaceId/teams"
-              params={{ workspaceId }}
-              className="text-xs text-muted-foreground transition hover:text-foreground"
-            >
-              {t('common.viewAllShort')}
-            </Link>
-          </SectionHeader>
-
-          {teams.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-xs text-muted-foreground">
-              {t('workspace.noTeams')}
-            </p>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {shownTeams.map((team) => (
-                <TeamCard
-                  key={team.id}
-                  team={team}
-                  members={members}
-                  collections={collections}
-                  canManage={actions.manages}
-                  onEdit={() => setTeamDialog({ team })}
-                  onDelete={() => actions.deleteTeam(team)}
-                  onManageMembers={() => setMembersOf(team)}
-                  onShowAccess={() => actions.showAccess({ type: 'team', id: team.id })}
-                />
-              ))}
-            </div>
-          )}
-
-        </section>
       </div>
 
       <aside className="flex flex-col gap-8">
@@ -207,17 +162,6 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
         </section>
       </aside>
 
-      <TeamFormDialog
-        workspaceId={workspaceId}
-        team={teamDialog?.team}
-        open={teamDialog !== null}
-        onClose={() => setTeamDialog(null)}
-      />
-      <TeamMembersDialog
-        team={membersOf}
-        canManage={actions.manages}
-        onClose={() => setMembersOf(null)}
-      />
       {actions.overlays}
     </div>
     </div>
