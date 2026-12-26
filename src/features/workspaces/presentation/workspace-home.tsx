@@ -18,14 +18,23 @@ import { useT } from '@/app/providers/i18n-provider'
 
 function SectionHeader({
   title,
+  count,
   children,
 }: {
   title: string
+  count?: number
   children?: React.ReactNode
 }) {
   return (
-    <div className="flex items-center justify-between">
-      <h2 className="text-base font-semibold">{title}</h2>
+    <div className="flex h-7 items-center justify-between">
+      <h2 className="text-base font-semibold">
+        {title}
+        {count !== undefined && (
+          <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground align-middle">
+            {count}
+          </span>
+        )}
+      </h2>
       <div className="flex items-center gap-1">{children}</div>
     </div>
   )
@@ -131,15 +140,9 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
         </section>
       </div>
 
-      <aside className="flex flex-col gap-4">
-        <section className="rounded-xl border border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <h2 className="text-sm font-semibold">
-              {t('workspace.members')}
-              <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                {members.length}
-              </span>
-            </h2>
+      <aside className="flex flex-col gap-8">
+        <section className="flex flex-col gap-3">
+          <SectionHeader title={t('workspace.members')} count={members.length}>
             <Link
               to="/workspace/$workspaceId/members"
               params={{ workspaceId }}
@@ -147,8 +150,9 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
             >
               {t('common.viewAllShort')}
             </Link>
-          </div>
-          <ul className="divide-y divide-border">
+          </SectionHeader>
+
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
             {members.slice(0, 5).map((member) => (
               <li key={member.id} className="flex items-center gap-3 px-4 py-2.5">
                 <UserAvatar
@@ -184,16 +188,16 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
           </ul>
         </section>
 
-        <section className="rounded-xl border border-border bg-card p-4">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-7 items-center justify-center rounded-md bg-muted text-muted-foreground">
+        <section className="flex flex-col gap-3">
+          <SectionHeader title={t('workspace.about')} />
+          <div className="flex items-start gap-2.5 rounded-xl border border-border bg-card p-4">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
               <BookOpen className="size-3.5" />
             </span>
-            <h2 className="text-sm font-semibold">{t('workspace.about')}</h2>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {current.description || t('workspace.aboutEmpty')}
+            </p>
           </div>
-          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-            {current.description || t('workspace.aboutEmpty')}
-          </p>
         </section>
       </aside>
 
