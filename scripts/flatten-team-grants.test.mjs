@@ -30,10 +30,8 @@ describe('flattenAccess', () => {
 
   it('expands a team grant onto its members', () => {
     const next = flattenAccess({ 'team:t1': grant('editor') }, teams)
-    expect(next).toEqual({
-      'user:u1': grant('editor'),
-      'user:u2': grant('editor'),
-    })
+    expect(next['user:u1']).toEqual(grant('editor'))
+    expect(next['user:u2']).toEqual(grant('editor'))
   })
 
   it('keeps direct user grants', () => {
@@ -75,13 +73,23 @@ describe('flattenAccess', () => {
     expect(next['user:u2'].role).toBe('editor')
   })
 
-  it('drops a grant for a team that no longer exists', () => {
-    expect(flattenAccess({ 'team:gone': grant('admin') }, teams)).toEqual({})
+  it('expands nothing for a team that no longer exists', () => {
+    expect(flattenAccess({ 'team:gone': grant('admin') }, teams, true)).toEqual({})
   })
 
-  it('never keeps a team key', () => {
+  it('keeps the team key by default so nothing loses access mid-rollout', () => {
     const next = flattenAccess({ 'team:t1': grant('editor') }, teams)
+    expect(next['team:t1']).toEqual(grant('editor'))
+  })
+
+  it('drops team keys only when asked', () => {
+    const next = flattenAccess({ 'team:t1': grant('editor') }, teams, true)
     expect(Object.keys(next).every((key) => key.startsWith('user:'))).toBe(true)
+  })
+
+  it('is idempotent', () => {
+    const once = flattenAccess({ 'team:t1': grant('editor') }, teams)
+    expect(flattenAccess(once, teams)).toEqual(once)
   })
 })
 
@@ -112,15 +120,27 @@ describe('planWorkspace', () => {
     })
     expect(plan).toHaveLength(1)
     expect(plan[0].added).toEqual(['user:u1'])
-    expect(plan[0].accessIndex.editor).toEqual(['user:u1'])
+    expect(plan[0].accessIndex.editor).toContain('user:u1')
   })
 
   it('flags a grant pointing at a missing team', () => {
     const plan = planWorkspace({
       teams,
       collections: [{ id: 'c1', data: { access: { 'team:gone': grant('editor') } } }],
+      dropTeams: true,
     })
     expect(plan[0].orphanTeams).toEqual(['team:gone'])
     expect(plan[0].added).toEqual([])
+  })
+
+  it('skips a collection that is already expanded, unless teams are being dropped', () => {
+    const collections = [
+      {
+        id: 'c1',
+        data: { access: { 'team:t1': grant('editor'), 'user:u1': grant('editor') } },
+      },
+    ]
+    expect(planWorkspace({ teams, collections })).toEqual([])
+    expect(planWorkspace({ teams, collections, dropTeams: true })).toHaveLength(1)
   })
 })

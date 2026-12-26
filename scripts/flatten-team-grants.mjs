@@ -47,11 +47,12 @@ export function teamMembership(team) {
   return Array.isArray(team.memberIds) ? team.memberIds : []
 }
 
-export function flattenAccess(access, membersByTeam) {
+export function flattenAccess(access, membersByTeam, dropTeams = false) {
   const next = {}
 
   for (const [key, grant] of Object.entries(access)) {
     if (key.startsWith('user:')) next[key] = grant
+    else if (!dropTeams) next[key] = grant
   }
 
   for (const [key, grant] of Object.entries(access)) {
@@ -81,7 +82,7 @@ export function buildAccessIndex(access) {
   return index
 }
 
-export function planWorkspace({ teams, collections }) {
+export function planWorkspace({ teams, collections, dropTeams = false }) {
   const membersByTeam = new Map(teams.map((team) => [team.id, teamMembership(team.data)]))
 
   return collections
@@ -91,9 +92,13 @@ export function planWorkspace({ teams, collections }) {
       if (teamKeys.length === 0) return null
 
       const before = new Set(Object.keys(access).filter((key) => key.startsWith('user:')))
-      const after = flattenAccess(access, membersByTeam)
-      const added = Object.keys(after).filter((key) => !before.has(key))
+      const after = flattenAccess(access, membersByTeam, dropTeams)
+      const added = Object.keys(after).filter(
+        (key) => key.startsWith('user:') && !before.has(key),
+      )
       const orphanTeams = teamKeys.filter((key) => !membersByTeam.has(key.slice(5)))
+
+      if (added.length === 0 && !dropTeams) return null
 
       return {
         id: entry.id,
@@ -113,7 +118,7 @@ async function main() {
   const project = args.project
   if (!project) {
     console.error(
-      'usage: node scripts/flatten-team-grants.mjs --project <id> [--workspace <id>] [--apply]',
+      'usage: node scripts/flatten-team-grants.mjs --project <id> [--workspace <id>] [--apply] [--drop-teams]',
     )
     console.error(
       'auth: FIRESTORE_EMULATOR_HOST (emulator) or FIRESTORE_ACCESS_TOKEN (gcloud auth print-access-token)',
@@ -166,7 +171,14 @@ async function main() {
     : await list('workspaces')
 
   const apply = args.apply === 'true'
+  const dropTeams = args['drop-teams'] === 'true'
   let changed = 0
+
+  console.log(
+    dropTeams
+      ? 'mode: expand team grants onto people AND remove the team grants'
+      : 'mode: expand team grants onto people, keep the team grants (additive)',
+  )
 
   for (const workspace of workspaces) {
     const root = `workspaces/${workspace.id}`
@@ -175,7 +187,7 @@ async function main() {
       list(`${root}/collections`),
     ])
 
-    const plan = planWorkspace({ teams, collections })
+    const plan = planWorkspace({ teams, collections, dropTeams })
     if (plan.length === 0) continue
 
     console.log(`\nworkspace ${workspace.id} — ${plan.length} collection(s) with team grants`)
