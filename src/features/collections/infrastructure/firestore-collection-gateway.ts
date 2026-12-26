@@ -16,6 +16,10 @@ import { db } from '@/core/config/firebase'
 import { toDataFailure } from '@/core/domain/data-error'
 import { newId } from '@/core/lib/id'
 import { stripUndefined } from '@/core/lib/plain'
+import {
+  mergeVariableEntries,
+  type EnvVariable,
+} from '@/features/environments/domain/environment'
 import { createRequest } from '@/features/request/application/request-factory'
 import type { RequestDef } from '@/features/request/domain/request'
 import { buildAccessIndex, sameAccessIndex, type AccessGrant } from '../domain/access'
@@ -186,6 +190,23 @@ export const firestoreCollectionGateway: CollectionGateway = {
     }
   },
 
+  async mergeVariables(workspaceId, collectionId, entries) {
+    try {
+      const reference = doc(db, WORKSPACES, workspaceId, COLLECTIONS, collectionId)
+      return await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(reference)
+        if (!snapshot.exists()) throw new Error('collection not found')
+
+        const current = (snapshot.data().variables ?? []) as EnvVariable[]
+        const variables = mergeVariableEntries(current, entries, newId)
+        transaction.update(reference, { variables, updatedAt: Date.now() })
+        return variables
+      })
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
   async setAccess(workspaceId, collectionId, key, grant) {
     try {
       const ref = doc(db, WORKSPACES, workspaceId, COLLECTIONS, collectionId)
@@ -250,6 +271,17 @@ export const firestoreCollectionGateway: CollectionGateway = {
       await setDoc(
         doc(db, WORKSPACES, workspaceId, COLLECTIONS, collectionId, ENDPOINTS, endpoint.id),
         stripUndefined({ ...endpoint, collectionId, updatedAt: Date.now() }),
+      )
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
+  async saveEndpointDraft(workspaceId, collectionId, endpointId, draft) {
+    try {
+      await updateDoc(
+        doc(db, WORKSPACES, workspaceId, COLLECTIONS, collectionId, ENDPOINTS, endpointId),
+        stripUndefined({ ...draft, updatedAt: Date.now() }),
       )
     } catch (error) {
       throw toDataFailure(error)

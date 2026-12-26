@@ -38,7 +38,12 @@ import { endpointScope, folderScope, type ExportScope } from '../application/exp
 import { buildPostmanCollection } from '@/features/import/application/build-postman'
 import { downloadJson, slugify } from '@/core/lib/download'
 import { CopyCurlButton } from '@/features/request/presentation/copy-curl-button'
-import { buildTree, filterTree, folderPath } from '../application/tree'
+import {
+  buildTree,
+  descendantFolderIds,
+  filterTree,
+  folderPath,
+} from '../application/tree'
 import type { Folder } from '../domain/folder'
 import { useConfirm } from '@/shared/ui/confirm-dialog'
 import { useCollectionsStore } from './collections-store'
@@ -80,6 +85,7 @@ export function CollectionPage({
   const openTab = useTabsStore((state) => state.openTab)
   const setActiveTab = useTabsStore((state) => state.setActiveTab)
   const syncInherited = useTabsStore((state) => state.syncInherited)
+  const closeTab = useTabsStore((state) => state.closeTab)
 
   const navigate = useNavigate()
   const { ask, dialog } = useConfirm()
@@ -382,7 +388,16 @@ export function CollectionPage({
       ask({
         title: t('confirm.deleteFolder'),
         description: t('confirm.deleteFolderHint'),
-        onConfirm: () => removeFolder(workspaceId, folderId),
+        onConfirm: async () => {
+          const inside = new Set([folderId, ...descendantFolderIds(folders, folderId)])
+          const affected = endpoints
+            .filter((item) => item.folderId && inside.has(item.folderId))
+            .map((item) => item.id)
+
+          if (await removeFolder(workspaceId, folderId)) {
+            for (const id of affected) closeTab(id)
+          }
+        },
       }),
     onEditEndpoint: (endpoint) => setEndpointModal({ endpoint, parentId: endpoint.folderId }),
     onDuplicateEndpoint: (endpoint) => {
@@ -404,7 +419,9 @@ export function CollectionPage({
         title: t('confirm.deleteEndpoint', {
           name: endpoints.find((item) => item.id === endpointId)?.name ?? '',
         }),
-        onConfirm: () => removeEndpoint(workspaceId, endpointId),
+        onConfirm: async () => {
+          if (await removeEndpoint(workspaceId, endpointId)) closeTab(endpointId)
+        },
       }),
   }
 

@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  runTransaction,
   setDoc,
   updateDoc,
   type DocumentData,
@@ -11,7 +12,11 @@ import { db } from '@/core/config/firebase'
 import { toDataFailure } from '@/core/domain/data-error'
 import { newId } from '@/core/lib/id'
 import { stripUndefined } from '@/core/lib/plain'
-import type { EnvVariable, Environment } from '../domain/environment'
+import {
+  mergeVariableEntries,
+  type EnvVariable,
+  type Environment,
+} from '../domain/environment'
 import type { EnvironmentGateway, EnvironmentPatch } from '../domain/environment-gateway'
 
 const WORKSPACES = 'workspaces'
@@ -73,6 +78,23 @@ export const firestoreEnvironmentGateway: EnvironmentGateway = {
         doc(db, WORKSPACES, workspaceId, ENVIRONMENTS, environmentId),
         stripUndefined({ ...patch, updatedAt: Date.now() }),
       )
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
+  async mergeVariables(workspaceId, environmentId, entries) {
+    try {
+      const reference = doc(db, WORKSPACES, workspaceId, ENVIRONMENTS, environmentId)
+      return await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(reference)
+        if (!snapshot.exists()) throw new Error('environment not found')
+
+        const current = ((snapshot.data().variables ?? []) as DocumentData[]).map(toVariable)
+        const variables = mergeVariableEntries(current, entries, newId)
+        transaction.update(reference, { variables, updatedAt: Date.now() })
+        return variables
+      })
     } catch (error) {
       throw toDataFailure(error)
     }

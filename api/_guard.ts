@@ -1,8 +1,15 @@
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/
 
 export function isPrivateAddress(address: string): boolean {
-  const value = address.trim().toLowerCase()
+  const value = address.trim().toLowerCase().replace(/^\[|\]$/g, '')
   if (!value) return true
+
+  const hexMapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(value)
+  if (hexMapped) {
+    const high = parseInt(hexMapped[1], 16)
+    const low = parseInt(hexMapped[2], 16)
+    return isPrivateAddress(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`)
+  }
 
   const mapped = value.startsWith('::ffff:') ? value.slice(7) : value
   const v4 = IPV4.exec(mapped)

@@ -101,6 +101,7 @@ service cloud.firestore {
       allow update: if isSignedIn()
         && request.auth.uid in resource.data.memberIds
         && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.ownerId in request.resource.data.memberIds
         && (
           request.resource.data.memberIds == resource.data.memberIds
           || isAdminOf(workspaceId)
@@ -117,7 +118,11 @@ service cloud.firestore {
 
       match /members/{memberId} {
         allow read: if isMemberOf(workspaceId);
-        allow create: if isAdminOf(workspaceId);
+        allow create: if isAdminOf(workspaceId)
+          && (
+            request.resource.data.role != 'owner'
+            || (memberId == request.auth.uid && isOwnerOf(workspaceId))
+          );
         allow delete: if isAdminOf(workspaceId)
           && (resource.data.role != 'owner' || isOwnerOf(workspaceId));
         allow update: if isAdminOf(workspaceId)

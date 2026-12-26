@@ -2,6 +2,7 @@ import type { EntityColor } from '@/core/domain/entity-appearance'
 import type { RequestDef } from '@/features/request/domain/request'
 import type { AccessGrant } from './access'
 import type { ApiCollection } from './collection'
+import type { EndpointDraft } from './endpoint-draft'
 import type { Folder } from './folder'
 
 export interface CreateCollectionInput {
@@ -38,10 +39,21 @@ export interface CollectionGateway {
     key: string,
     grant: AccessGrant | null,
   ): Promise<void>
+  mergeVariables(
+    workspaceId: string,
+    collectionId: string,
+    entries: { key: string; value: string }[],
+  ): Promise<ApiCollection['variables']>
 
   countEndpoints(workspaceId: string, collectionId: string): Promise<number>
   listEndpoints(workspaceId: string, collectionId: string): Promise<RequestDef[]>
   saveEndpoint(workspaceId: string, collectionId: string, endpoint: RequestDef): Promise<void>
+  saveEndpointDraft(
+    workspaceId: string,
+    collectionId: string,
+    endpointId: string,
+    draft: EndpointDraft,
+  ): Promise<void>
   removeEndpoint(workspaceId: string, collectionId: string, endpointId: string): Promise<void>
 
   listFolders(workspaceId: string, collectionId: string): Promise<Folder[]>

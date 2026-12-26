@@ -9,6 +9,7 @@ import {
 } from '../domain/access'
 import type { ApiCollection } from '../domain/collection'
 import type { CollectionGateway, CollectionPatch } from '../domain/collection-gateway'
+import { endpointDraft } from '../domain/endpoint-draft'
 import type { Folder } from '../domain/folder'
 import {
   collectionSchema,
@@ -234,6 +235,27 @@ export function createCollectionService(gateway: CollectionGateway) {
       endpoint: RequestDef,
     ): Promise<void> {
       return gateway.saveEndpoint(workspaceId, collectionId, endpoint)
+    },
+
+    saveEndpointDraft(
+      workspaceId: string,
+      collectionId: string,
+      endpoint: RequestDef,
+    ): Promise<void> {
+      return gateway.saveEndpointDraft(
+        workspaceId,
+        collectionId,
+        endpoint.id,
+        endpointDraft(endpoint),
+      )
+    },
+
+    mergeVariables(
+      workspaceId: string,
+      collectionId: string,
+      entries: { key: string; value: string }[],
+    ) {
+      return gateway.mergeVariables(workspaceId, collectionId, entries)
     },
 
     applyReorder(

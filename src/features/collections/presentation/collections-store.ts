@@ -8,6 +8,7 @@ import type { CollectionValues } from '../application/schemas'
 import { grantKey, type AccessSubject, type CollectionRole } from '../domain/access'
 import type { ApiCollection } from '../domain/collection'
 import type { CollectionPatch } from '../domain/collection-gateway'
+import { endpointDraft, withDraft } from '../domain/endpoint-draft'
 import type { Folder } from '../domain/folder'
 
 interface CollectionsState {
@@ -142,12 +143,12 @@ export const useCollectionsStore = create<CollectionsState>((set, get) => {
 
       set({ saving: true, saveError: null })
       try {
-        await collectionService.saveEndpoint(workspaceId, collection.id, endpoint)
+        await collectionService.saveEndpointDraft(workspaceId, collection.id, endpoint)
         set((state) => ({
           saving: false,
           savedAt: Date.now(),
           endpoints: state.endpoints.map((item) =>
-            item.id === endpoint.id ? endpoint : item,
+            item.id === endpoint.id ? withDraft(item, endpointDraft(endpoint)) : item,
           ),
         }))
         return true
@@ -161,25 +162,17 @@ export const useCollectionsStore = create<CollectionsState>((set, get) => {
       const collection = get().current
       if (!collection || entries.length === 0) return false
 
-      const variables = collection.variables.slice()
-      for (const entry of entries) {
-        const index = variables.findIndex((variable) => variable.key === entry.key)
-        if (index === -1) {
-          variables.push({
-            id: newId(),
-            key: entry.key,
-            value: entry.value,
-            enabled: true,
-            secret: false,
-          })
-        } else {
-          variables[index] = { ...variables[index], value: entry.value, enabled: true }
-        }
-      }
-
       try {
-        await collectionService.updateSettings(workspaceId, collection.id, { variables })
-        set({ current: { ...collection, variables } })
+        const variables = await collectionService.mergeVariables(
+          workspaceId,
+          collection.id,
+          entries,
+        )
+        set((state) =>
+          state.current && state.current.id === collection.id
+            ? { current: { ...state.current, variables } }
+            : {},
+        )
         return true
       } catch (error) {
         set({ saveError: toDetail(error) })

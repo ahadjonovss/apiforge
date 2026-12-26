@@ -1,9 +1,7 @@
 import { DataFailure } from '@/core/domain/data-error'
-import { newId } from '@/core/lib/id'
 import type { EnvVariable, Environment } from '../domain/environment'
 import type { EnvironmentGateway } from '../domain/environment-gateway'
 import { environmentSchema } from './schemas'
-import { upsertVariable } from './scope'
 
 function assertName(name: string) {
   const result = environmentSchema.safeParse({ name })
@@ -50,13 +48,7 @@ export function createEnvironmentService(gateway: EnvironmentGateway) {
       environment: Environment,
       entries: { key: string; value: string }[],
     ): Promise<EnvVariable[]> {
-      const variables = entries.reduce(
-        (acc, entry) => upsertVariable(acc, entry.key, entry.value, newId),
-        environment.variables,
-      )
-      return gateway
-        .update(workspaceId, environment.id, { variables })
-        .then(() => variables)
+      return gateway.mergeVariables(workspaceId, environment.id, entries)
     },
 
     remove(workspaceId: string, environmentId: string): Promise<void> {

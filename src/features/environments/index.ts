@@ -4,5 +4,6 @@ export {
   useEnvironmentsStore,
   useActiveEnvironment,
 } from './presentation/environments-store'
-export { describeScope, mergeScopes, toScope, upsertVariable } from './application/scope'
+export { describeScope, mergeScopes, toScope } from './application/scope'
+export { upsertVariable } from './domain/environment'
 export type { Environment, EnvVariable } from './domain/environment'

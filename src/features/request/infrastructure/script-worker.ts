@@ -12,6 +12,9 @@ const REMOVED_GLOBALS = [
   'fetch',
   'XMLHttpRequest',
   'WebSocket',
+  'WebSocketStream',
+  'WebTransport',
+  'RTCPeerConnection',
   'EventSource',
   'importScripts',
   'indexedDB',
@@ -21,6 +24,8 @@ const REMOVED_GLOBALS = [
   'SharedWorker',
   'BroadcastChannel',
 ]
+
+const CODE_LOADING = /\bimport\s*[(.]/
 
 function strip(name: string) {
   let target: object | null = scope
@@ -47,27 +52,65 @@ const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor as
   ...args: string[]
 ) => (...args: unknown[]) => Promise<unknown>
 
+const COMPILER_PROTOTYPES = [
+  Function.prototype,
+  Object.getPrototypeOf(async function () {}),
+  Object.getPrototypeOf(function* () {}),
+  Object.getPrototypeOf(async function* () {}),
+]
+
+function freezeProperty(target: object, name: string, value: unknown): boolean {
+  try {
+    Reflect.defineProperty(target, name, { value, writable: false, configurable: false })
+    return true
+  } catch {
+    return false
+  }
+}
+
+function sealCompilers() {
+  const blocked = () => {
+    throw new Error('dynamic code evaluation is disabled in scripts')
+  }
+  for (const prototype of COMPILER_PROTOTYPES) {
+    freezeProperty(prototype, 'constructor', blocked)
+  }
+  strip('eval')
+  strip('Function')
+}
+
 scope.onmessage = async (event: MessageEvent<ScriptInput>) => {
   const input = event.data
   const sandbox = createScriptSandbox(input)
 
+  const reply = (error: string | null) =>
+    scope.postMessage({
+      logs: sandbox.logs,
+      variables: sandbox.variables(),
+      error,
+      timedOut: false,
+      request: sandbox.patch(),
+    })
+
+  if (CODE_LOADING.test(input.code)) {
+    reply('dynamic import is disabled in scripts')
+    return
+  }
+
+  let run: (...args: unknown[]) => Promise<unknown>
   try {
-    const run = new AsyncFunction('af', 'pm', 'postman', 'require', 'console', input.code)
-    await run(sandbox.af, sandbox.pm, sandbox.postman, sandbox.require, sandbox.console)
-    scope.postMessage({
-      logs: sandbox.logs,
-      variables: sandbox.variables(),
-      error: null,
-      timedOut: false,
-      request: sandbox.patch(),
-    })
+    run = new AsyncFunction('af', 'pm', 'postman', 'require', 'console', input.code)
   } catch (error) {
-    scope.postMessage({
-      logs: sandbox.logs,
-      variables: sandbox.variables(),
-      error: error instanceof Error ? error.message : String(error),
-      timedOut: false,
-      request: sandbox.patch(),
-    })
+    reply(error instanceof Error ? error.message : String(error))
+    return
+  }
+
+  sealCompilers()
+
+  try {
+    await run(sandbox.af, sandbox.pm, sandbox.postman, sandbox.require, sandbox.console)
+    reply(null)
+  } catch (error) {
+    reply(error instanceof Error ? error.message : String(error))
   }
 }
