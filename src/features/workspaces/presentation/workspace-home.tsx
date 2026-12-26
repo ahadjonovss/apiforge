@@ -154,7 +154,12 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
 
           <ul className="divide-y divide-border rounded-xl border border-border bg-card">
             {members.slice(0, 5).map((member) => (
-              <li key={member.id} className="flex items-center gap-3 px-4 py-2.5">
+              <li key={member.id} className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-accent/50">
+                <Link
+                  to="/workspace/$workspaceId/member/$memberId"
+                  params={{ workspaceId, memberId: member.userId }}
+                  className="flex min-w-0 flex-1 items-center gap-3"
+                >
                 <UserAvatar
                   userId={member.userId}
                   name={member.displayName}
@@ -170,6 +175,7 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
                     {t(`role.${member.role}`)}
                   </p>
                 </div>
+                </Link>
                 {member.role === 'owner' || !actions.owner ? (
                   <RoleBadge role={member.role} />
                 ) : (

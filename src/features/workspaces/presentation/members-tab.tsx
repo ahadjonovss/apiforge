@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from '@tanstack/react-router'
 import { Search, UserPlus } from 'lucide-react'
 import { AddMemberDialog } from './add-member-dialog'
 import { Button } from '@/shared/ui/button'
@@ -86,9 +87,13 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
           return (
             <div
               key={member.id}
-              className="grid grid-cols-[1.4fr_1fr_120px_32px] items-center gap-3 border-b border-border px-4 py-3 last:border-b-0"
+              className="grid grid-cols-[1.4fr_1fr_120px_32px] items-center gap-3 border-b border-border px-4 py-3 transition last:border-b-0 hover:bg-accent/50"
             >
-              <div className="flex min-w-0 items-center gap-3">
+              <Link
+                to="/workspace/$workspaceId/member/$memberId"
+                params={{ workspaceId, memberId: member.userId }}
+                className="flex min-w-0 items-center gap-3"
+              >
                 <UserAvatar
                   userId={member.userId}
                   name={member.displayName}
@@ -102,7 +107,7 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
                   </p>
                   <p className="truncate text-[11px] text-muted-foreground">{member.email}</p>
                 </div>
-              </div>
+              </Link>
               <div className="flex flex-wrap gap-1.5">
                 {memberTeams.map((team) => (
                   <span
