@@ -14,6 +14,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  Share2,
 } from 'lucide-react'
 import { cn } from '@/core/lib/cn'
 import { Button } from '@/shared/ui/button'
@@ -478,6 +479,15 @@ export function CollectionPage({
             >
               <Home className="size-3.5" />
             </Link>
+            <button
+              type="button"
+              aria-label={t('collection.export')}
+              title={t('collection.export')}
+              onClick={() => exportScope({ name: current.name, folders, endpoints })}
+              className="rounded p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground"
+            >
+              <Share2 className="size-3.5" />
+            </button>
             <button
               type="button"
               aria-label={t('collection.settings')}

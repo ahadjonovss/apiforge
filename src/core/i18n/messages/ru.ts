@@ -247,6 +247,7 @@ export const ru: typeof uz = {
   'tree.copyLink': 'Скопировать ссылку',
   'tree.linkCopied': 'Ссылка скопирована',
   'tree.exportPostman': 'Экспорт для Postman',
+  'collection.export': 'Экспортировать коллекцию',
   'tree.collapse': 'Свернуть список',
   'tree.expand': 'Развернуть список',
   'folder.addInside': 'Папку внутрь',

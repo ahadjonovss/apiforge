@@ -247,6 +247,7 @@ export const en: typeof uz = {
   'tree.copyLink': 'Copy link',
   'tree.linkCopied': 'Link copied',
   'tree.exportPostman': 'Export for Postman',
+  'collection.export': 'Export collection',
   'tree.collapse': 'Collapse sidebar',
   'tree.expand': 'Expand sidebar',
   'folder.addInside': 'Folder inside',
