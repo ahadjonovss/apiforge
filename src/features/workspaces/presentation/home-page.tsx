@@ -126,16 +126,6 @@ export function HomePage() {
           })}
         </div>
 
-        {workspaces.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-border py-4 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
-          >
-            <Plus className="size-3.5" />
-            {t('workspaces.new')}
-          </button>
-        )}
       </div>
 
       <WorkspaceFormDialog open={creating} onClose={() => setCreating(false)} />

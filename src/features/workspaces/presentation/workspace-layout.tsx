@@ -124,8 +124,11 @@ export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
               to={tab.to}
               params={{ workspaceId }}
               activeOptions={{ exact: tab.exact }}
-              className="-mb-px border-b-2 border-transparent pb-2.5 text-xs text-muted-foreground transition hover:text-foreground"
+              className="-mb-px border-b-2 pb-2.5 text-xs transition"
               activeProps={{ className: 'border-primary font-semibold text-foreground' }}
+              inactiveProps={{
+                className: 'border-transparent text-muted-foreground hover:text-foreground',
+              }}
             >
               {t(`wtab.${tab.key}`)}
               {counts[tab.key] !== undefined && (
