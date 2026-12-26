@@ -10,6 +10,7 @@ export interface ApiCollection {
   teamId: string | null
   name: string
   description: string
+  labels: string[]
   icon: string
   color: EntityColor
   docs: string

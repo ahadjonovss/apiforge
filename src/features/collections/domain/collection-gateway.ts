@@ -18,7 +18,17 @@ export interface CreateCollectionInput {
 export type CollectionPatch = Partial<
   Pick<
     ApiCollection,
-    'name' | 'description' | 'icon' | 'color' | 'docs' | 'baseUrl' | 'headers' | 'auth' | 'variables' | 'teamId'
+    | 'name'
+    | 'description'
+    | 'labels'
+    | 'icon'
+    | 'color'
+    | 'docs'
+    | 'baseUrl'
+    | 'headers'
+    | 'auth'
+    | 'variables'
+    | 'teamId'
   >
 >
 

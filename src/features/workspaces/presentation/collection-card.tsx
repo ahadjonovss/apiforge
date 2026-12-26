@@ -37,7 +37,7 @@ export function CollectionCard({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {endpoints !== undefined && (
             <span
               className={cn(
@@ -48,6 +48,14 @@ export function CollectionCard({
               {t('workspace.endpointCount', { count: endpoints })}
             </span>
           )}
+          {collection.labels.map((label) => (
+            <span
+              key={label}
+              className="truncate rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
+            >
+              {label}
+            </span>
+          ))}
         </div>
       </Link>
 
