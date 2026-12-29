@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Folder, Plus, Search } from 'lucide-react'
+import { Building2, Folder, Plus, Search } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import { EntityTile } from '@/shared/ui/entity-tile'
 import { useAuthStore } from '@/features/auth'
+import { useOrganizationsStore } from '@/features/organizations'
 import { useWorkspacesStore } from './workspaces-store'
 import { WorkspaceFormDialog } from './workspace-form-dialog'
 import { RoleBadge } from './role-badge'
@@ -18,13 +19,23 @@ export function HomePage() {
   const loading = useWorkspacesStore((state) => state.loading)
   const error = useWorkspacesStore((state) => state.error)
   const loadWorkspaces = useWorkspacesStore((state) => state.loadWorkspaces)
+  const organizations = useOrganizationsStore((state) => state.organizations)
+  const loadOrganizations = useOrganizationsStore((state) => state.loadOrganizations)
 
   const [creating, setCreating] = useState(false)
   const [search, setSearch] = useState('')
 
   useEffect(() => {
-    if (user) void loadWorkspaces(user.id)
-  }, [user, loadWorkspaces])
+    if (user) {
+      void loadWorkspaces(user.id)
+      void loadOrganizations(user.id)
+    }
+  }, [user, loadWorkspaces, loadOrganizations])
+
+  const organizationNames = useMemo(
+    () => new Map(organizations.map((item) => [item.id, item.name])),
+    [organizations],
+  )
 
   const visible = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -52,6 +63,13 @@ export function HomePage() {
                 className="w-52 rounded-md border border-border bg-card py-1.5 pl-8 pr-3 text-xs outline-none focus:ring-1 focus:ring-ring"
               />
             </label>
+            <Link
+              to="/organizations"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium transition hover:bg-accent"
+            >
+              <Building2 className="size-3.5" />
+              {t('organizations.title')}
+            </Link>
             <Button size="sm" onClick={() => setCreating(true)}>
               <Plus className="size-3.5" />
               {t('workspaces.new')}
@@ -106,6 +124,14 @@ export function HomePage() {
                       <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
                         {workspace.description || t('workspaces.noDescription')}
                       </p>
+                      {workspace.organizationId && organizationNames.has(workspace.organizationId) && (
+                        <p className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
+                          <Building2 className="size-3" />
+                          <span className="truncate">
+                            {organizationNames.get(workspace.organizationId)}
+                          </span>
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-4 text-[11px] text-muted-foreground">

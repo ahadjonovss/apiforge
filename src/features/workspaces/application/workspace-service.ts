@@ -1,8 +1,9 @@
 import { DataFailure } from '@/core/domain/data-error'
-import type { UserLookup } from '../domain/user-lookup'
+import type { OrganizationDirectory } from '../domain/organization-directory'
+import type { LookedUpUser, UserLookup } from '../domain/user-lookup'
 import type { WorkspaceGateway, WorkspaceStats } from '../domain/workspace-gateway'
 import type { Workspace, WorkspaceMember, WorkspaceRole } from '../domain/workspace'
-import { memberSchema, workspaceSchema, type WorkspaceValues } from './schemas'
+import { memberRoleSchema, memberSchema, workspaceSchema, type WorkspaceValues } from './schemas'
 
 function assertValid(result: { success: boolean; error?: { issues: { message: string }[] } }) {
   if (!result.success) {
@@ -20,7 +21,11 @@ export interface WorkspaceOwner {
   photoUrl: string | null
 }
 
-export function createWorkspaceService(gateway: WorkspaceGateway, users: UserLookup) {
+export function createWorkspaceService(
+  gateway: WorkspaceGateway,
+  users: UserLookup,
+  organizations: OrganizationDirectory,
+) {
   return {
     list(userId: string): Promise<Workspace[]> {
       return gateway.listForUser(userId)
@@ -34,7 +39,11 @@ export function createWorkspaceService(gateway: WorkspaceGateway, users: UserLoo
       return gateway.get(workspaceId)
     },
 
-    create(values: WorkspaceValues, owner: WorkspaceOwner): Promise<Workspace> {
+    create(
+      values: WorkspaceValues,
+      owner: WorkspaceOwner,
+      organizationId: string | null = null,
+    ): Promise<Workspace> {
       assertValid(workspaceSchema.safeParse(values))
       return gateway.create({
         name: values.name.trim(),
@@ -42,6 +51,7 @@ export function createWorkspaceService(gateway: WorkspaceGateway, users: UserLoo
         icon: values.icon,
         color: values.color,
         owner,
+        organizationId,
       })
     },
 
@@ -95,6 +105,38 @@ export function createWorkspaceService(gateway: WorkspaceGateway, users: UserLoo
         })
       }
 
+      if (workspace?.organizationId) {
+        const people = await organizations.listMembers(workspace.organizationId)
+        if (!people.some((person) => person.id === user.id)) {
+          throw new DataFailure({
+            kind: 'validation',
+            message: 'data.error.notOrgMember',
+            params: { email },
+          })
+        }
+      }
+
+      return gateway.addMember({ workspaceId, user, role })
+    },
+
+    async organizationCandidates(workspaceId: string): Promise<LookedUpUser[]> {
+      const workspace = await gateway.get(workspaceId)
+      if (!workspace?.organizationId) return []
+      const people = await organizations.listMembers(workspace.organizationId)
+      return people.filter((person) => !workspace.memberIds.includes(person.id))
+    },
+
+    async addOrganizationMember(
+      workspaceId: string,
+      userId: string,
+      role: WorkspaceRole,
+    ): Promise<WorkspaceMember> {
+      assertValid(memberRoleSchema.safeParse({ role }))
+      const candidates = await this.organizationCandidates(workspaceId)
+      const user = candidates.find((person) => person.id === userId)
+      if (!user) {
+        throw new DataFailure({ kind: 'validation', message: 'data.error.notOrgMember' })
+      }
       return gateway.addMember({ workspaceId, user, role })
     },
 

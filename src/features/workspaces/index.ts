@@ -1,3 +1,5 @@
 export { useWorkspacesStore } from './presentation/workspaces-store'
+export { WorkspaceFormDialog } from './presentation/workspace-form-dialog'
+export { RoleBadge } from './presentation/role-badge'
 export { canManage, canManageCollections, roleOf } from './domain/workspace'
 export type { Workspace, WorkspaceMember, WorkspaceRole } from './domain/workspace'

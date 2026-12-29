@@ -11,8 +11,45 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/workspaces/$(workspaceId));
     }
 
+    function orgOf(orgId) {
+      return get(/databases/$(database)/documents/organizations/$(orgId));
+    }
+
+    function orgIdOf(workspaceId) {
+      return workspaceOf(workspaceId).data.get('organizationId', null);
+    }
+
+    function inOrg(orgId) {
+      return isSignedIn() && request.auth.uid in orgOf(orgId).data.memberIds;
+    }
+
+    function orgGateOn(data) {
+      return data.get('organizationId', null) == null
+        || inOrg(data.get('organizationId', null));
+    }
+
+    function orgGate(workspaceId) {
+      return orgGateOn(workspaceOf(workspaceId).data);
+    }
+
+    function orgRoleIn(orgId) {
+      return get(
+        /databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)
+      ).data.role;
+    }
+
+    function isOrgOwner(orgId) {
+      return isSignedIn() && orgOf(orgId).data.ownerId == request.auth.uid;
+    }
+
+    function isOrgAdmin(orgId) {
+      return isOrgOwner(orgId) || (inOrg(orgId) && orgRoleIn(orgId) in ['owner', 'admin']);
+    }
+
     function isMemberOf(workspaceId) {
-      return isSignedIn() && request.auth.uid in workspaceOf(workspaceId).data.memberIds;
+      return isSignedIn()
+        && request.auth.uid in workspaceOf(workspaceId).data.memberIds
+        && orgGate(workspaceId);
     }
 
     function isOwnerOf(workspaceId) {
@@ -26,7 +63,8 @@ service cloud.firestore {
     }
 
     function isAdminOf(workspaceId) {
-      return isOwnerOf(workspaceId) || roleIn(workspaceId) in ['owner', 'admin'];
+      return orgGate(workspaceId)
+        && (isOwnerOf(workspaceId) || roleIn(workspaceId) in ['owner', 'admin']);
     }
 
     function collectionData(workspaceId, collectionId) {
@@ -84,15 +122,59 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email.lower();
     }
 
+    match /organizations/{orgId} {
+      allow read: if isSignedIn() && request.auth.uid in resource.data.memberIds;
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.auth.uid in request.resource.data.memberIds
+        && request.resource.data.memberIds.size() == 1;
+      allow update: if isOrgAdmin(orgId)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.ownerId in request.resource.data.memberIds;
+      allow delete: if false;
+
+      match /members/{memberId} {
+        allow read: if inOrg(orgId);
+        allow create: if isOrgAdmin(orgId)
+          && (
+            request.resource.data.role != 'owner'
+            || (memberId == request.auth.uid && isOrgOwner(orgId))
+          );
+        allow delete: if isOrgAdmin(orgId)
+          && (resource.data.role != 'owner' || isOrgOwner(orgId));
+        allow update: if isOrgAdmin(orgId)
+          && (
+            request.resource.data.role == resource.data.role
+            || (
+              isOrgOwner(orgId)
+              && memberId != request.auth.uid
+              && resource.data.role != 'owner'
+              && request.resource.data.role != 'owner'
+            )
+          );
+      }
+    }
+
     match /workspaces/{workspaceId} {
       allow read: if isSignedIn() && request.auth.uid in resource.data.memberIds;
       allow create: if isSignedIn()
         && request.resource.data.ownerId == request.auth.uid
-        && request.auth.uid in request.resource.data.memberIds;
+        && request.auth.uid in request.resource.data.memberIds
+        && (
+          request.resource.data.get('organizationId', null) == null
+          || isOrgAdmin(request.resource.data.organizationId)
+        );
       allow update: if isSignedIn()
         && request.auth.uid in resource.data.memberIds
+        && orgGateOn(resource.data)
         && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.ownerId in request.resource.data.memberIds
+        && request.resource.data.get('organizationId', null) == resource.data.get('organizationId', null)
+        && (
+          resource.data.get('organizationId', null) == null
+          || request.resource.data.memberIds == resource.data.memberIds
+          || request.resource.data.memberIds.hasOnly(orgOf(resource.data.organizationId).data.memberIds)
+        )
         && (
           request.resource.data.memberIds == resource.data.memberIds
           || isAdminOf(workspaceId)
@@ -113,6 +195,10 @@ service cloud.firestore {
           && (
             request.resource.data.role != 'owner'
             || (memberId == request.auth.uid && isOwnerOf(workspaceId))
+          )
+          && (
+            orgIdOf(workspaceId) == null
+            || memberId in orgOf(orgIdOf(workspaceId)).data.memberIds
           );
         allow delete: if isAdminOf(workspaceId)
           && (resource.data.role != 'owner' || isOwnerOf(workspaceId));

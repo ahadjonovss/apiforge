@@ -216,6 +216,30 @@ katalogda faqat email, ism va avatar bor.
 so'raladi — bu kompozit indeks talab qiladi, u `firestore.indexes.json` da.
 Emulyator indekssiz ham ishlaydi, real Firestore esa yo'q.
 
+## Tashkilotlar
+
+Ish maydonlari ustida ixtiyoriy daraja: tashkilot odamlarni birlashtiradi, ish maydoniga
+dostup esa baribir maydonning o'zida beriladi.
+
+```
+organizations/{oid}                  name, description, ownerId, memberIds[]
+organizations/{oid}/members/{uid}    email, displayName, role (owner | admin | member)
+workspaces/{wid}.organizationId      tashkilot ichidagi maydonda bor; shaxsiyda yo'q (null)
+```
+
+- Rollar maydondagidek: `owner`, `admin`, `member`. Rolni faqat `owner` o'zgartiradi, `owner` boshqaga berilmaydi.
+- Tashkilotda maydon yaratadi faqat `owner`/`admin`. `organizationId` yaratilgach o'zgarmaydi.
+- Maydonga faqat tashkilot a'zosini qo'shish mumkin (qoida `members` yozuvida ham, `memberIds` o'zgarishida ham tekshiradi). UI'da email o'rniga tashkilot a'zolaridan tanlanadi.
+- **Tashkilotdan chiqarilgan odam maydonlarga dostupini darhol yo'qotadi:** `isMemberOf` va `isAdminOf` ichida `orgGate` bor, shuning uchun maydonning `memberIds` ro'yxati eskirib qolsa ham kontentga yo'l yopiq. Maydon hujjatining `allow update` i ham `orgGateOn(resource.data)` bilan yopiladi — ilgari u xom `memberIds` ga qarardi va chiqarilgan odam maydon nomini hamon o'zgartira olardi. `orgGateOn` hujjatning o'zidan o'qiydi, shuning uchun qo'shimcha `get()` sarflamaydi.
+- Maydon hujjatining o'zi (nom, `memberIds`) ro'yxat so'rovi uchun o'qilishda qoladi. `allow delete` ham gate'siz: egasi tashkilotdan chiqarilsa ham o'z maydonini o'chira oladi — aks holda maydon umuman o'chmaydigan bo'lib qolardi, chunki uni faqat ega o'chiradi.
+- Tashkilot admini maydonlarni **avtomatik ko'rmaydi** — u ham maydonga alohida qo'shiladi. Maydonlar ro'yxati `memberIds array-contains` bilan o'qiladi, qoidada `get()` limiti ham bor.
+- Tashkilotni o'chirish yo'q (`allow delete: if false`): maydonlar o'chgan hujjatga murojaat qilib qulflanib qolardi.
+- Tashkilotdan chiqarish maydonlardagi eski `members` yozuvlarini tozalamaydi; ular dostup bermaydi, faqat ro'yxatda qoladi.
+- Maydonlar uchun ro'yxatdan o'tmagan emailga taklif hali yo'q: faqat `users/` katalogidagi odamlar.
+
+Tashkilot a'zolarini maydon servisi `OrganizationDirectory` porti orqali oladi
+(`workspaces/composition.ts`), shuning uchun `workspaces` `organizations` presentation'iga bog'lanmaydi.
+
 ## Body turlari va fayllar
 
 Qo'llab-quvvatlanadi: `none`, `json`, `raw` (json/xml/html/text tanlanadi),

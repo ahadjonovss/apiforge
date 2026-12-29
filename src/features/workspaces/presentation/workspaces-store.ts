@@ -19,6 +19,7 @@ interface WorkspacesState {
   createWorkspace: (
     values: WorkspaceValues,
     owner: { id: string; email: string; displayName: string | null; photoUrl: string | null },
+    organizationId?: string | null,
   ) => Promise<Workspace | null>
   removeWorkspace: (workspaceId: string) => Promise<boolean>
 
@@ -29,6 +30,11 @@ interface WorkspacesState {
   saveScript: (workspaceId: string, script: string) => Promise<boolean>
 
   addMember: (workspaceId: string, email: string, role: WorkspaceRole) => Promise<boolean>
+  addOrganizationMember: (
+    workspaceId: string,
+    userId: string,
+    role: WorkspaceRole,
+  ) => Promise<boolean>
   removeMember: (workspaceId: string, userId: string) => Promise<boolean>
   changeMemberRole: (
     workspaceId: string,
@@ -95,10 +101,10 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
       }
     },
 
-    createWorkspace: async (values, owner) => {
+    createWorkspace: async (values, owner, organizationId = null) => {
       let created: Workspace | null = null
       await run(async () => {
-        created = await workspaceService.create(values, owner)
+        created = await workspaceService.create(values, owner, organizationId)
         set((state) => ({ workspaces: [created as Workspace, ...state.workspaces] }))
       })
       return created
@@ -157,6 +163,12 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
     addMember: (workspaceId, email, role) =>
       run(async () => {
         await workspaceService.addMemberByEmail(workspaceId, email, role)
+        await refreshWorkspace(workspaceId)
+      }),
+
+    addOrganizationMember: (workspaceId, userId, role) =>
+      run(async () => {
+        await workspaceService.addOrganizationMember(workspaceId, userId, role)
         await refreshWorkspace(workspaceId)
       }),
 

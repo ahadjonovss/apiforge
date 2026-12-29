@@ -12,6 +12,7 @@ export interface Workspace {
   docs: string
   script: string
   ownerId: string
+  organizationId: string | null
   memberIds: string[]
   createdAt: number
   updatedAt: number

@@ -39,6 +39,7 @@ function toWorkspace(id: string, data: DocumentData): Workspace {
     docs: data.docs ?? '',
     script: data.script ?? '',
     ownerId: data.ownerId ?? '',
+    organizationId: data.organizationId ?? null,
     memberIds: data.memberIds ?? [],
     createdAt: data.createdAt ?? 0,
     updatedAt: data.updatedAt ?? 0,
@@ -108,7 +109,7 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
     }
   },
 
-  async create({ name, description, icon, color, owner }: CreateWorkspaceInput) {
+  async create({ name, description, icon, color, owner, organizationId }: CreateWorkspaceInput) {
     try {
       const id = newId()
       const now = Date.now()
@@ -121,6 +122,7 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
         docs: '',
         script: '',
         ownerId: owner.id,
+        organizationId: organizationId ?? null,
         memberIds: [owner.id],
         createdAt: now,
         updatedAt: now,
@@ -134,6 +136,7 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
         docs: workspace.docs,
         script: workspace.script,
         ownerId: workspace.ownerId,
+        ...(organizationId ? { organizationId } : {}),
         memberIds: workspace.memberIds,
         createdAt: now,
         updatedAt: now,

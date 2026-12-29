@@ -9,11 +9,13 @@ import { useT } from '@/app/providers/i18n-provider'
 export function WorkspaceFormDialog({
   open,
   workspace,
+  organizationId = null,
   onClose,
   onSaved,
 }: {
   open: boolean
   workspace?: Workspace
+  organizationId?: string | null
   onClose: () => void
   onSaved?: (workspace: Workspace | null) => void
 }) {
@@ -53,7 +55,7 @@ export function WorkspaceFormDialog({
           email: user.email ?? '',
           displayName: user.displayName,
           photoUrl: user.photoUrl,
-        })
+        }, organizationId)
         if (created) onSaved?.(created)
         return created !== null
       }}

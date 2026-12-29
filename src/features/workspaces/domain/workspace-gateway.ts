@@ -7,6 +7,7 @@ export interface CreateWorkspaceInput {
   icon: string
   color: EntityColor
   owner: { id: string; email: string; displayName: string | null; photoUrl: string | null }
+  organizationId?: string | null
 }
 
 export interface AddMemberInput {
