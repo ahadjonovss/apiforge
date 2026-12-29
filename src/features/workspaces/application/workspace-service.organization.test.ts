@@ -37,6 +37,16 @@ function setup(stored: Workspace) {
     attachToOrganization: async (workspaceId: string, organizationId: string) => {
       attached.push(`${workspaceId}:${organizationId}`)
     },
+    listMembers: async () =>
+      stored.memberIds.map((id) => ({
+        id,
+        userId: id,
+        email: `${id}@x.uz`,
+        displayName: null,
+        photoUrl: null,
+        role: 'member' as const,
+        joinedAt: 1,
+      })),
     create: async (input: { organizationId?: string | null }) => {
       created.push(input.organizationId)
       return stored
@@ -50,8 +60,20 @@ function setup(stored: Workspace) {
     findByEmail: async (email) => [ADA, BOB, OUTSIDER].find((user) => user.email === email) ?? null,
     findByIds: async () => [],
   }
-  const directory: OrganizationDirectory = { listMembers: async () => [ADA, BOB] }
-  return { service: createWorkspaceService(gateway, users, directory), added, created, attached }
+  const broughtIn: string[] = []
+  const directory: OrganizationDirectory = {
+    listMembers: async () => [ADA, BOB],
+    addMember: async (_organizationId, user) => {
+      broughtIn.push(user.id)
+    },
+  }
+  return {
+    service: createWorkspaceService(gateway, users, directory),
+    added,
+    created,
+    attached,
+    broughtIn,
+  }
 }
 
 async function failure(action: Promise<unknown>): Promise<string> {
@@ -105,13 +127,13 @@ describe('workspace service inside an organization', () => {
     const { service, attached } = setup(
       workspace({ organizationId: null, ownerId: 'bob', memberIds: ['bob'] }),
     )
-    await service.attachToOrganization('w1', 'o1', 'bob')
+    await service.attachToOrganization(['w1'], 'o1', 'bob')
     expect(attached).toEqual(['w1:o1'])
   })
 
   it('refuses to attach a workspace that is already in an organization', async () => {
     const { service, attached } = setup(workspace())
-    expect(await failure(service.attachToOrganization('w1', 'o1', 'owner'))).toBe(
+    expect(await failure(service.attachToOrganization(['w1'], 'o1', 'owner'))).toBe(
       'data.error.alreadyInOrg',
     )
     expect(attached).toEqual([])
@@ -121,7 +143,7 @@ describe('workspace service inside an organization', () => {
     const { service, attached } = setup(
       workspace({ organizationId: null, ownerId: 'bob', memberIds: ['bob'] }),
     )
-    expect(await failure(service.attachToOrganization('w1', 'o1', 'ada'))).toBe(
+    expect(await failure(service.attachToOrganization(['w1'], 'o1', 'ada'))).toBe(
       'data.error.onlyOwnerAttaches',
     )
     expect(attached).toEqual([])
@@ -131,10 +153,27 @@ describe('workspace service inside an organization', () => {
     const { service, attached } = setup(
       workspace({ organizationId: null, ownerId: 'bob', memberIds: ['bob', 'out'] }),
     )
-    expect(await failure(service.attachToOrganization('w1', 'o1', 'bob'))).toBe(
+    expect(await failure(service.attachToOrganization(['w1'], 'o1', 'bob'))).toBe(
       'data.error.membersNotInOrg',
     )
     expect(attached).toEqual([])
+  })
+
+  it('brings the missing people into the organization when asked', async () => {
+    const { service, attached, broughtIn } = setup(
+      workspace({ organizationId: null, ownerId: 'bob', memberIds: ['bob', 'out'] }),
+    )
+    await service.attachToOrganization(['w1'], 'o1', 'bob', true)
+    expect(broughtIn).toEqual(['out'])
+    expect(attached).toEqual(['w1:o1'])
+  })
+
+  it('reports the gap without duplicates', async () => {
+    const { service } = setup(
+      workspace({ organizationId: null, ownerId: 'bob', memberIds: ['bob', 'out'] }),
+    )
+    const gap = await service.organizationGap(['w1', 'w2'], 'o1')
+    expect(gap.map((person) => person.id)).toEqual(['out'])
   })
 
   it('passes the organization on creation', async () => {

@@ -573,6 +573,8 @@ export const uz = {
   'organization.attachTitle': "Mavjud maydonni tashkilotga qo'shish",
   'organization.attachHint': "Faqat o'zingiz egasi bo'lgan va hech qaysi tashkilotga tegishli bo'lmagan maydonlar ko'rinadi.",
   'organization.attach': "Qo'shish",
+  'organization.gapHint': "Bu maydonlarning {count} a'zosi tashkilotda yo'q — qo'shganda ular ham tashkilotga a'zo bo'ladi:",
+  'organization.attachWithMembers': "Odamlari bilan qo'shish",
   'organization.noAttachable': "Qo'shiladigan maydon yo'q: hammasi allaqachon tashkilotda yoki egasi siz emassiz.",
   'data.error.alreadyInOrg': "Bu maydon allaqachon tashkilotga tegishli",
   'data.error.onlyOwnerAttaches': "Maydonni tashkilotga faqat egasi qo'sha oladi",

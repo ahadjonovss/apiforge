@@ -119,34 +119,69 @@ export function createWorkspaceService(
       return gateway.addMember({ workspaceId, user, role })
     },
 
-    async attachToOrganization(
-      workspaceId: string,
+    async organizationGap(
+      workspaceIds: string[],
       organizationId: string,
-      userId: string,
-    ): Promise<void> {
-      const workspace = await gateway.get(workspaceId)
-      if (!workspace) {
-        throw new DataFailure({ kind: 'not-found', message: 'data.error.not-found' })
-      }
-      if (workspace.organizationId) {
-        throw new DataFailure({ kind: 'validation', message: 'data.error.alreadyInOrg' })
-      }
-      if (workspace.ownerId !== userId) {
-        throw new DataFailure({ kind: 'validation', message: 'data.error.onlyOwnerAttaches' })
-      }
-
+    ): Promise<LookedUpUser[]> {
       const people = await organizations.listMembers(organizationId)
       const inOrganization = new Set(people.map((person) => person.id))
-      const missing = workspace.memberIds.filter((id) => !inOrganization.has(id))
-      if (missing.length > 0) {
-        throw new DataFailure({
-          kind: 'validation',
-          message: 'data.error.membersNotInOrg',
-          params: { count: String(missing.length) },
-        })
+
+      const gap = new Map<string, LookedUpUser>()
+      for (const workspaceId of workspaceIds) {
+        const members = await gateway.listMembers(workspaceId)
+        for (const member of members) {
+          if (inOrganization.has(member.userId) || gap.has(member.userId)) continue
+          gap.set(member.userId, {
+            id: member.userId,
+            email: member.email,
+            displayName: member.displayName,
+            photoUrl: member.photoUrl,
+          })
+        }
+      }
+      return [...gap.values()]
+    },
+
+    async attachToOrganization(
+      workspaceIds: string[],
+      organizationId: string,
+      userId: string,
+      bringMembers = false,
+    ): Promise<void> {
+      if (workspaceIds.length === 0) {
+        throw new DataFailure({ kind: 'validation', message: 'data.error.validation' })
       }
 
-      await gateway.attachToOrganization(workspaceId, organizationId)
+      for (const workspaceId of workspaceIds) {
+        const workspace = await gateway.get(workspaceId)
+        if (!workspace) {
+          throw new DataFailure({ kind: 'not-found', message: 'data.error.not-found' })
+        }
+        if (workspace.organizationId) {
+          throw new DataFailure({ kind: 'validation', message: 'data.error.alreadyInOrg' })
+        }
+        if (workspace.ownerId !== userId) {
+          throw new DataFailure({ kind: 'validation', message: 'data.error.onlyOwnerAttaches' })
+        }
+      }
+
+      const gap = await this.organizationGap(workspaceIds, organizationId)
+      if (gap.length > 0) {
+        if (!bringMembers) {
+          throw new DataFailure({
+            kind: 'validation',
+            message: 'data.error.membersNotInOrg',
+            params: { count: String(gap.length) },
+          })
+        }
+        for (const person of gap) {
+          await organizations.addMember(organizationId, person)
+        }
+      }
+
+      for (const workspaceId of workspaceIds) {
+        await gateway.attachToOrganization(workspaceId, organizationId)
+      }
     },
 
     async organizationCandidates(workspaceId: string): Promise<LookedUpUser[]> {

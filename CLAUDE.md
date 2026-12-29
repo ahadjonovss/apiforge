@@ -251,8 +251,12 @@ workspaces/{wid}.organizationId      tashkilot ichidagi maydonda bor; shaxsiyda 
   o'sha tashkilotning admini bo'lishi shart: aks holda maydon admini uni o'z tashkilotiga biriktirib,
   `orgGate` orqali qolgan a'zolarni bir yozuvda ko'chadan chiqarib yuborardi.
 - Biriktirish paytida maydonning **barcha a'zolari tashkilotda bo'lishi shart** (qoidada
-  `memberIds.hasOnly(...)`, use case'da esa tushunarli xato). Aks holda biriktirish o'tib ketardi-yu,
-  tashkilotda yo'q odamlar jimgina dostupdan ayrilardi.
+  `memberIds.hasOnly(...)`). Aks holda biriktirish o'tib ketardi-yu, tashkilotda yo'q odamlar
+  jimgina dostupdan ayrilardi. Lekin bu boshi berk ko'cha emas: oyna yetishmayotganlarni ism-ismi
+  bilan ko'rsatadi va tugma bosilganda use case avval ularni tashkilotga `member` qilib qo'shadi,
+  keyin biriktiradi. Ya'ni odam qo'shilishi **ko'rinib turadi**, jimgina sodir bo'lmaydi.
+- Oynada bir vaqtda **bir nechta maydon** tanlanadi; yetishmayotgan odamlar ro'yxati tanlanganlarning
+  **birlashmasi** bo'yicha hisoblanadi (`organizationGap` takrorlarni tashlaydi).
 - Maydonga faqat tashkilot a'zosini qo'shish mumkin (qoida `members` yozuvida ham, `memberIds` o'zgarishida ham tekshiradi). UI'da email o'rniga tashkilot a'zolaridan tanlanadi.
 - **Tashkilotdan chiqarilgan odam maydonlarga dostupini darhol yo'qotadi:** `isMemberOf` va `isAdminOf` ichida `orgGate` bor, shuning uchun maydonning `memberIds` ro'yxati eskirib qolsa ham kontentga yo'l yopiq. Maydon hujjatining `allow update` i ham `orgGateOn(resource.data)` bilan yopiladi — ilgari u xom `memberIds` ga qarardi va chiqarilgan odam maydon nomini hamon o'zgartira olardi. `orgGateOn` hujjatning o'zidan o'qiydi, shuning uchun qo'shimcha `get()` sarflamaydi.
 - Maydon hujjatining o'zi (nom, `memberIds`) ro'yxat so'rovi uchun o'qilishda qoladi. `allow delete` ham gate'siz: egasi tashkilotdan chiqarilsa ham o'z maydonini o'chira oladi — aks holda maydon umuman o'chmaydigan bo'lib qolardi, chunki uni faqat ega o'chiradi.

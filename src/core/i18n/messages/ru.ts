@@ -574,6 +574,8 @@ export const ru: typeof uz = {
   'organization.attachTitle': "Добавить существующее пространство в организацию",
   'organization.attachHint': "Показаны только пространства, которыми владеете вы и которые ещё не входят в организацию.",
   'organization.attach': "Добавить",
+  'organization.gapHint': "Участников этих пространств вне организации: {count} — при добавлении они тоже войдут в неё:",
+  'organization.attachWithMembers': "Добавить вместе с людьми",
   'organization.noAttachable': "Нечего добавлять: все пространства уже в организации или принадлежат другим.",
   'data.error.alreadyInOrg': "Это пространство уже входит в организацию",
   'data.error.onlyOwnerAttaches': "Добавить пространство в организацию может только владелец",

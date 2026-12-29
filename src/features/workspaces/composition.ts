@@ -5,6 +5,10 @@ import type { OrganizationDirectory } from './domain/organization-directory'
 import { firestoreWorkspaceGateway } from './infrastructure/firestore-workspace-gateway'
 
 const organizationDirectory: OrganizationDirectory = {
+  async addMember(organizationId, user) {
+    await firestoreOrganizationGateway.addMember(organizationId, user, 'member')
+  },
+
   async listMembers(organizationId) {
     const members = await firestoreOrganizationGateway.listMembers(organizationId)
     return members.map((member) => ({

@@ -574,6 +574,8 @@ export const en: typeof uz = {
   'organization.attachTitle': "Add an existing workspace to the organization",
   'organization.attachHint': "Only workspaces you own that do not belong to an organization yet are listed.",
   'organization.attach': "Add",
+  'organization.gapHint': "{count} member(s) of these workspaces are not in the organization — adding will bring them in too:",
+  'organization.attachWithMembers': "Add with members",
   'organization.noAttachable': "Nothing to add: every workspace is already in an organization or owned by someone else.",
   'data.error.alreadyInOrg': "This workspace already belongs to an organization",
   'data.error.onlyOwnerAttaches': "Only the owner can add a workspace to an organization",

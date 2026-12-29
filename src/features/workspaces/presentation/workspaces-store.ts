@@ -22,10 +22,11 @@ interface WorkspacesState {
     organizationId?: string | null,
   ) => Promise<Workspace | null>
   removeWorkspace: (workspaceId: string) => Promise<boolean>
-  attachWorkspace: (
-    workspaceId: string,
+  attachWorkspaces: (
+    workspaceIds: string[],
     organizationId: string,
     userId: string,
+    bringMembers?: boolean,
   ) => Promise<boolean>
 
   openWorkspace: (workspaceId: string) => Promise<void>
@@ -115,12 +116,17 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
       return created
     },
 
-    attachWorkspace: (workspaceId, organizationId, userId) =>
+    attachWorkspaces: (workspaceIds, organizationId, userId, bringMembers = false) =>
       run(async () => {
-        await workspaceService.attachToOrganization(workspaceId, organizationId, userId)
+        await workspaceService.attachToOrganization(
+          workspaceIds,
+          organizationId,
+          userId,
+          bringMembers,
+        )
         set((state) => ({
           workspaces: state.workspaces.map((item) =>
-            item.id === workspaceId ? { ...item, organizationId } : item,
+            workspaceIds.includes(item.id) ? { ...item, organizationId } : item,
           ),
         }))
       }),
