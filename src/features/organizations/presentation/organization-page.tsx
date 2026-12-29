@@ -4,6 +4,7 @@ import { ArrowLeft, Building2, Folder, Link2, Pencil, Plus, UserPlus } from 'luc
 import { Button } from '@/shared/ui/button'
 import { ActionMenu } from '@/shared/ui/action-menu'
 import { UserAvatar } from '@/shared/ui/avatar'
+import { CardGridSkeleton } from '@/shared/ui/card-grid-skeleton'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import { EntityTile } from '@/shared/ui/entity-tile'
 import { useAuthStore } from '@/features/auth'
@@ -51,7 +52,11 @@ export function OrganizationPage({ organizationId }: { organizationId: string })
   const isOwner = !!organization && organization.ownerId === user?.id
 
   if (loading && !organization) {
-    return <p className="p-8 text-xs text-muted-foreground">{t('common.loading')}</p>
+    return (
+      <div className="mx-auto flex max-w-5xl flex-col gap-5 px-6 py-8">
+        <CardGridSkeleton label />
+      </div>
+    )
   }
 
   if (!organization) {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Building2, Plus } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
+import { CardGridSkeleton } from '@/shared/ui/card-grid-skeleton'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import { useAuthStore } from '@/features/auth'
 import { OrganizationFormDialog } from './organization-form-dialog'
@@ -47,7 +48,7 @@ export function OrganizationsPage() {
 
         <DataErrorNote error={error} />
 
-        {loading && <p className="text-xs text-muted-foreground">{t('common.loading')}</p>}
+        {loading && organizations.length === 0 && <CardGridSkeleton />}
 
         {!loading && organizations.length === 0 && (
           <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-10 text-center">

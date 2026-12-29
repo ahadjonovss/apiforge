@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Building2, Folder, Plus, Search } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
+import { CardGridSkeleton } from '@/shared/ui/card-grid-skeleton'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import { EntityTile } from '@/shared/ui/entity-tile'
 import { useAuthStore } from '@/features/auth'
@@ -79,7 +80,7 @@ export function HomePage() {
 
         <DataErrorNote error={error} />
 
-        {loading && <p className="text-xs text-muted-foreground">{t('common.loading')}</p>}
+        {loading && workspaces.length === 0 && <CardGridSkeleton label />}
 
         {!loading && workspaces.length === 0 && (
           <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-10 text-center">
