@@ -102,8 +102,6 @@ export function CollectionsTab({ workspaceId }: { workspaceId: string }) {
               workspaceId={workspaceId}
               collection={item}
               endpoints={endpointCounts[item.id]}
-              canManage={actions.manages}
-              onDelete={() => actions.deleteCollection(item)}
             />
           ))}
         </div>

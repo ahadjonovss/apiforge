@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router'
-import { ActionMenu } from '@/shared/ui/action-menu'
 import { EntityTile } from '@/shared/ui/entity-tile'
 import { entityTone } from '@/shared/ui/entity-tone'
 import type { ApiCollection } from '@/features/collections/domain/collection'
@@ -10,25 +9,21 @@ export function CollectionCard({
   workspaceId,
   collection,
   endpoints,
-  canManage,
-  onDelete,
 }: {
   workspaceId: string
   collection: ApiCollection
   endpoints: number | undefined
-  canManage: boolean
-  onDelete: () => void
 }) {
   const t = useT()
 
   return (
-    <article className="group relative rounded-xl border border-border bg-card p-4 transition hover:border-primary/50 hover:shadow-sm">
+    <article className="rounded-xl border border-border bg-card p-4 transition hover:border-primary/50 hover:shadow-sm">
       <Link
         to="/workspace/$workspaceId/collection/$collectionId"
         params={{ workspaceId, collectionId: collection.id }}
         className="flex flex-col gap-3"
       >
-        <div className="flex items-start gap-3 pr-6">
+        <div className="flex items-start gap-3">
           <EntityTile icon={collection.icon} color={collection.color} size="md" />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{collection.name}</p>
@@ -58,13 +53,6 @@ export function CollectionCard({
           ))}
         </div>
       </Link>
-
-      {canManage && (
-        <ActionMenu
-          className="absolute right-3 top-3"
-          items={[{ label: t('common.delete'), onSelect: onDelete, destructive: true }]}
-        />
-      )}
     </article>
   )
 }
