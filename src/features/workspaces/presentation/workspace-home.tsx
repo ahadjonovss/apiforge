@@ -62,13 +62,18 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
       <div className="flex min-w-0 flex-col gap-8">
         <section className="flex flex-col gap-3">
           <SectionHeader title={t('workspace.collections')}>
-            <Link
-              to="/workspace/$workspaceId/collections"
-              params={{ workspaceId }}
-              className="text-xs text-muted-foreground transition hover:text-foreground"
-            >
-              {t('workspace.allCollections')}
-            </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                to="/workspace/$workspaceId/collections"
+                params={{ workspaceId }}
+                className="text-xs text-muted-foreground transition hover:text-foreground"
+              >
+                {t('workspace.allCollections')}
+              </Link>
+              {actions.manages && collections.length > 0 && (
+                <NewCollectionButton workspaceId={workspaceId} />
+              )}
+            </div>
           </SectionHeader>
 
           {collections.length === 0 ? (

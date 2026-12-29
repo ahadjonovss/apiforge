@@ -172,7 +172,6 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
 
       await deleteAll(collection(root, MEMBERS))
       await deleteAll(collection(root, 'environments'))
-      await deleteAll(collection(root, 'teams'))
 
       for (const entry of collections.docs) {
         await deleteAll(collection(entry.ref, 'endpoints'))
