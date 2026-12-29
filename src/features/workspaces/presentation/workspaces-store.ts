@@ -22,6 +22,11 @@ interface WorkspacesState {
     organizationId?: string | null,
   ) => Promise<Workspace | null>
   removeWorkspace: (workspaceId: string) => Promise<boolean>
+  attachWorkspace: (
+    workspaceId: string,
+    organizationId: string,
+    userId: string,
+  ) => Promise<boolean>
 
   openWorkspace: (workspaceId: string) => Promise<void>
   updateWorkspace: (workspaceId: string, values: WorkspaceValues) => Promise<boolean>
@@ -109,6 +114,16 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
       })
       return created
     },
+
+    attachWorkspace: (workspaceId, organizationId, userId) =>
+      run(async () => {
+        await workspaceService.attachToOrganization(workspaceId, organizationId, userId)
+        set((state) => ({
+          workspaces: state.workspaces.map((item) =>
+            item.id === workspaceId ? { ...item, organizationId } : item,
+          ),
+        }))
+      }),
 
     removeWorkspace: (workspaceId) =>
       run(async () => {

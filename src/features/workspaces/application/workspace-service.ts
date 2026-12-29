@@ -119,6 +119,36 @@ export function createWorkspaceService(
       return gateway.addMember({ workspaceId, user, role })
     },
 
+    async attachToOrganization(
+      workspaceId: string,
+      organizationId: string,
+      userId: string,
+    ): Promise<void> {
+      const workspace = await gateway.get(workspaceId)
+      if (!workspace) {
+        throw new DataFailure({ kind: 'not-found', message: 'data.error.not-found' })
+      }
+      if (workspace.organizationId) {
+        throw new DataFailure({ kind: 'validation', message: 'data.error.alreadyInOrg' })
+      }
+      if (workspace.ownerId !== userId) {
+        throw new DataFailure({ kind: 'validation', message: 'data.error.onlyOwnerAttaches' })
+      }
+
+      const people = await organizations.listMembers(organizationId)
+      const inOrganization = new Set(people.map((person) => person.id))
+      const missing = workspace.memberIds.filter((id) => !inOrganization.has(id))
+      if (missing.length > 0) {
+        throw new DataFailure({
+          kind: 'validation',
+          message: 'data.error.membersNotInOrg',
+          params: { count: String(missing.length) },
+        })
+      }
+
+      await gateway.attachToOrganization(workspaceId, organizationId)
+    },
+
     async organizationCandidates(workspaceId: string): Promise<LookedUpUser[]> {
       const workspace = await gateway.get(workspaceId)
       if (!workspace?.organizationId) return []

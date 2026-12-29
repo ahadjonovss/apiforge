@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, Building2, Folder, Pencil, Plus, UserPlus } from 'lucide-react'
+import { ArrowLeft, Building2, Folder, Link2, Pencil, Plus, UserPlus } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { ActionMenu } from '@/shared/ui/action-menu'
 import { UserAvatar } from '@/shared/ui/avatar'
@@ -10,6 +10,7 @@ import { useAuthStore } from '@/features/auth'
 import { RoleBadge, WorkspaceFormDialog, useWorkspacesStore } from '@/features/workspaces'
 import { canManageOrganization } from '../domain/organization'
 import { AddOrganizationMemberDialog } from './add-organization-member-dialog'
+import { AttachWorkspaceDialog } from './attach-workspace-dialog'
 import { OrganizationFormDialog } from './organization-form-dialog'
 import { useOrganizationsStore } from './organizations-store'
 import { useT } from '@/app/providers/i18n-provider'
@@ -31,6 +32,7 @@ export function OrganizationPage({ organizationId }: { organizationId: string })
   const [editing, setEditing] = useState(false)
   const [inviting, setInviting] = useState(false)
   const [creatingWorkspace, setCreatingWorkspace] = useState(false)
+  const [attaching, setAttaching] = useState(false)
 
   useEffect(() => {
     void openOrganization(organizationId)
@@ -107,10 +109,16 @@ export function OrganizationPage({ organizationId }: { organizationId: string })
               </p>
             </div>
             {manages && (
-              <Button size="sm" onClick={() => setCreatingWorkspace(true)}>
-                <Plus className="size-3.5" />
-                {t('organization.newWorkspace')}
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => setAttaching(true)}>
+                  <Link2 className="size-3.5" />
+                  {t('organization.addExisting')}
+                </Button>
+                <Button size="sm" onClick={() => setCreatingWorkspace(true)}>
+                  <Plus className="size-3.5" />
+                  {t('organization.newWorkspace')}
+                </Button>
+              </div>
             )}
           </div>
 
@@ -227,6 +235,11 @@ export function OrganizationPage({ organizationId }: { organizationId: string })
         organizationId={organizationId}
         open={inviting}
         onClose={() => setInviting(false)}
+      />
+      <AttachWorkspaceDialog
+        organizationId={organizationId}
+        open={attaching}
+        onClose={() => setAttaching(false)}
       />
       <WorkspaceFormDialog
         open={creatingWorkspace}

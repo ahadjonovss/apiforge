@@ -46,6 +46,14 @@ service cloud.firestore {
       return isOrgOwner(orgId) || (inOrg(orgId) && orgRoleIn(orgId) in ['owner', 'admin']);
     }
 
+    function attachesToOrg(workspaceId, before, after) {
+      return before.get('organizationId', null) == null
+        && after.get('organizationId', null) != null
+        && isOwnerOf(workspaceId)
+        && isOrgAdmin(after.organizationId)
+        && before.memberIds.hasOnly(orgOf(after.organizationId).data.memberIds);
+    }
+
     function isMemberOf(workspaceId) {
       return isSignedIn()
         && request.auth.uid in workspaceOf(workspaceId).data.memberIds
@@ -175,7 +183,10 @@ service cloud.firestore {
         && orgGateOn(resource.data)
         && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.ownerId in request.resource.data.memberIds
-        && request.resource.data.get('organizationId', null) == resource.data.get('organizationId', null)
+        && (
+          request.resource.data.get('organizationId', null) == resource.data.get('organizationId', null)
+          || attachesToOrg(workspaceId, resource.data, request.resource.data)
+        )
         && (
           resource.data.get('organizationId', null) == null
           || request.resource.data.memberIds == resource.data.memberIds

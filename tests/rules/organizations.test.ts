@@ -223,6 +223,79 @@ describe('workspaces inside an organization', () => {
     await assertFails(updateDoc(doc(dbOf('orgMember'), 'workspaces', ORG_WS), { name: 'Hacked' }))
   })
 
+  test('owner attaches an existing workspace whose members are all in the organization', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore()
+      await updateDoc(doc(db, 'organizations', ORG), {
+        memberIds: ['orgOwner', 'orgAdmin', 'orgMember', 'otherMember', 'plainUser'],
+      })
+      await setDoc(doc(db, 'organizations', ORG, 'members', 'plainUser'), {
+        userId: 'plainUser',
+        role: 'admin',
+      })
+    })
+    await assertSucceeds(
+      updateDoc(doc(dbOf('plainUser'), 'workspaces', PLAIN_WS), { organizationId: ORG }),
+    )
+  })
+
+  test('a plain organization member cannot attach their own workspace', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore()
+      await updateDoc(doc(db, 'organizations', ORG), {
+        memberIds: ['orgOwner', 'orgAdmin', 'orgMember', 'otherMember', 'plainUser'],
+      })
+      await setDoc(doc(db, 'organizations', ORG, 'members', 'plainUser'), {
+        userId: 'plainUser',
+        role: 'member',
+      })
+    })
+    await assertFails(
+      updateDoc(doc(dbOf('plainUser'), 'workspaces', PLAIN_WS), { organizationId: ORG }),
+    )
+  })
+
+  test('attaching fails when a workspace member is outside the organization', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore()
+      await updateDoc(doc(db, 'workspaces', PLAIN_WS), { memberIds: ['plainUser', 'stranger'] })
+      await updateDoc(doc(db, 'organizations', ORG), {
+        memberIds: ['orgOwner', 'orgAdmin', 'orgMember', 'otherMember', 'plainUser'],
+      })
+      await setDoc(doc(db, 'organizations', ORG, 'members', 'plainUser'), {
+        userId: 'plainUser',
+        role: 'admin',
+      })
+    })
+    await assertFails(
+      updateDoc(doc(dbOf('plainUser'), 'workspaces', PLAIN_WS), { organizationId: ORG }),
+    )
+  })
+
+  test('only the owner attaches, and only to an organization they administer', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore()
+      await updateDoc(doc(db, 'workspaces', PLAIN_WS), { memberIds: ['plainUser', 'orgMember'] })
+      await setDoc(doc(db, 'workspaces', PLAIN_WS, 'members', 'orgMember'), {
+        userId: 'orgMember',
+        role: 'admin',
+      })
+      await updateDoc(doc(db, 'organizations', ORG), {
+        memberIds: ['orgOwner', 'orgAdmin', 'orgMember', 'otherMember', 'plainUser'],
+      })
+    })
+    await assertFails(
+      updateDoc(doc(dbOf('orgMember'), 'workspaces', PLAIN_WS), { organizationId: ORG }),
+    )
+  })
+
+  test('an attached workspace cannot be moved or detached afterwards', async () => {
+    await assertFails(updateDoc(doc(dbOf('orgOwner'), 'workspaces', ORG_WS), { organizationId: null }))
+    await assertFails(
+      updateDoc(doc(dbOf('orgOwner'), 'workspaces', ORG_WS), { organizationId: 'other' }),
+    )
+  })
+
   test('workspaces without an organization behave as before', async () => {
     await assertSucceeds(getDoc(doc(dbOf('plainUser'), 'workspaces', PLAIN_WS, 'collections', 'c1')))
     await assertFails(getDoc(doc(dbOf('stranger'), 'workspaces', PLAIN_WS, 'collections', 'c1')))

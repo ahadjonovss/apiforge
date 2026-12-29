@@ -189,6 +189,17 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
     }
   },
 
+  async attachToOrganization(workspaceId, organizationId) {
+    try {
+      await updateDoc(doc(db, WORKSPACES, workspaceId), {
+        organizationId,
+        updatedAt: Date.now(),
+      })
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
   async saveDocs(workspaceId, docs) {
     try {
       await updateDoc(doc(db, WORKSPACES, workspaceId), { docs, updatedAt: Date.now() })
