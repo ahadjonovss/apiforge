@@ -242,6 +242,7 @@ export const en: typeof uz = {
   'folder.location': 'Location',
   'folder.root': 'Collection root',
   'tree.actions': 'Actions',
+  'tree.add': 'Add inside',
   'tree.addExample': 'Add response example',
   'tree.duplicate': 'Duplicate',
   'tree.copyLink': 'Copy link',

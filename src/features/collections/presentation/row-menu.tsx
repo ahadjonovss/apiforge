@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react'
-import { MoreHorizontal } from 'lucide-react'
+import { MoreHorizontal, Plus } from 'lucide-react'
 import { cn } from '@/core/lib/cn'
 import { MENU_WIDTH } from './use-row-menu'
 import { useT } from '@/app/providers/i18n-provider'
@@ -22,6 +22,26 @@ export function MenuTrigger({ onOpen, label }: { onOpen: (event: MouseEvent<HTML
       className="rounded p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground"
     >
       <MoreHorizontal className="size-3.5" />
+    </button>
+  )
+}
+
+export function AddTrigger({
+  onOpen,
+  label,
+}: {
+  onOpen: (event: MouseEvent<HTMLElement>) => void
+  label: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onOpen}
+      className="rounded p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground"
+    >
+      <Plus className="size-3.5" />
     </button>
   )
 }

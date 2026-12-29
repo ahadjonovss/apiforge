@@ -19,7 +19,7 @@ import type { RequestDef } from '@/features/request/domain/request'
 import type { DropPosition, NodeRef } from '../application/reorder'
 import { countEndpoints, type TreeNode } from '../application/tree'
 import type { Folder as FolderModel } from '../domain/folder'
-import { MenuTrigger, RowMenu, type MenuItem } from './row-menu'
+import { AddTrigger, MenuTrigger, RowMenu, type MenuItem } from './row-menu'
 import { useRowMenu } from './use-row-menu'
 import type { TreeDrag } from './use-tree-drag'
 import { useT } from '@/app/providers/i18n-provider'
@@ -104,9 +104,10 @@ function FolderRow({
   const t = useT()
   const open = handlers.forceOpen || handlers.expanded.has(node.folder.id)
   const menu = useRowMenu()
+  const addMenu = useRowMenu()
   const dnd = dragProps({ kind: 'folder', id: node.folder.id }, handlers.drag, true)
 
-  const items: MenuItem[] = [
+  const addItems: MenuItem[] = [
     {
       label: t('folder.addInside'),
       icon: <FolderPlus className="size-3.5" />,
@@ -117,6 +118,10 @@ function FolderRow({
       icon: <FilePlus2 className="size-3.5" />,
       onClick: () => handlers.onCreateEndpoint(node.folder.id),
     },
+  ]
+
+  const items: MenuItem[] = [
+    ...addItems,
     {
       label: t('tree.copyLink'),
       icon: <Link2 className="size-3.5" />,
@@ -176,7 +181,7 @@ function FolderRow({
         <span
           className={cn(
             'shrink-0 pr-1 text-[11px] text-muted-foreground group-hover:hidden',
-            menu.at && 'hidden',
+            (menu.at || addMenu.at) && 'hidden',
           )}
         >
           {countEndpoints(node)}
@@ -185,13 +190,15 @@ function FolderRow({
         <div
           className={cn(
             'shrink-0 items-center group-hover:flex',
-            menu.at ? 'flex' : 'hidden',
+            menu.at || addMenu.at ? 'flex' : 'hidden',
           )}
         >
+          <AddTrigger label={t('tree.add')} onOpen={addMenu.openAtTrigger} />
           <MenuTrigger label={t('tree.actions')} onOpen={menu.openAtTrigger} />
         </div>
       </div>
 
+      <RowMenu at={addMenu.at} items={addItems} onClose={addMenu.close} />
       <RowMenu at={menu.at} items={items} onClose={menu.close} />
 
       {open &&

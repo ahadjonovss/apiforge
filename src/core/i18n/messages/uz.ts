@@ -240,6 +240,7 @@ export const uz = {
   'folder.location': 'Joylashuvi',
   'folder.root': "To'plam ildizi",
   'tree.actions': 'Amallar',
+  'tree.add': "Ichiga qo'shish",
   'tree.addExample': "Javob misoli qo'shish",
   'tree.duplicate': 'Nusxa olish',
   'tree.copyLink': 'Havolani nusxalash',

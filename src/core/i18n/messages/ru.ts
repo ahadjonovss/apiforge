@@ -242,6 +242,7 @@ export const ru: typeof uz = {
   'folder.location': 'Расположение',
   'folder.root': 'Корень коллекции',
   'tree.actions': 'Действия',
+  'tree.add': 'Добавить внутрь',
   'tree.addExample': 'Добавить пример ответа',
   'tree.duplicate': 'Дублировать',
   'tree.copyLink': 'Скопировать ссылку',
