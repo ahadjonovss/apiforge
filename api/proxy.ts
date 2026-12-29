@@ -98,12 +98,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       }
     }
   } catch (error) {
+    const name = error instanceof Error ? error.name : ''
+    if (name === 'TimeoutError' || name === 'AbortError') {
+      return fail(504, `no response within ${TIMEOUT_MS / 1000}s`, 'ETIMEDOUT')
+    }
+
     const cause = error instanceof Error && error.cause instanceof Error ? error.cause : null
     const carrier = cause ?? error
-    const code =
+    const raw =
       typeof carrier === 'object' && carrier !== null && 'code' in carrier
-        ? String((carrier as { code: unknown }).code)
+        ? (carrier as { code: unknown }).code
         : ''
+    const code = typeof raw === 'string' ? raw : ''
     return fail(502, carrier instanceof Error ? carrier.message : String(error), code)
   }
 
