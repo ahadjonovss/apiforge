@@ -209,6 +209,30 @@ describe('видимость restricted', () => {
   })
 })
 
+describe('режим коллекции', () => {
+  test('админ коллекции не возвращает strict в legacy', async () => {
+    await assertFails(updateDoc(doc(dbOf('adminUser'), ...col()), { permissions: 'legacy' }))
+  })
+
+  test('админ коллекции не снимает restricted', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), ...col()), { visibility: 'restricted' })
+    })
+    await assertFails(updateDoc(doc(dbOf('adminUser'), ...col()), { visibility: 'all' }))
+    await assertSucceeds(updateDoc(doc(dbOf('admin'), ...col()), { visibility: 'all' }))
+  })
+
+  test('админ пространства меняет режим', async () => {
+    await assertSucceeds(updateDoc(doc(dbOf('admin'), ...col()), { permissions: 'legacy' }))
+  })
+
+  test('админ коллекции по-прежнему правит доступ и настройки', async () => {
+    await assertSucceeds(
+      updateDoc(doc(dbOf('adminUser'), ...col()), { baseUrl: 'https://x.test' }),
+    )
+  })
+})
+
 describe('существующие защиты не ослаблены', () => {
   test('участник не меняет роль другого участника', async () => {
     await assertFails(updateDoc(doc(dbOf('plain'), 'workspaces', WS, 'members', 'viewerUser'), { role: 'admin' }))

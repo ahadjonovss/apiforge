@@ -127,6 +127,22 @@ Gateway eski massivni o'qishda avtomatik map'ga o'giradi, migratsiya skripti ker
   ochiq, chunki `memberIds` o'zgarmagan update ruxsat etiladi.
 - a'zolar hamma narsani o'qiy oladi
 
+**To'plam rejimi (`permissions`, `visibility`) — faqat maydon admini.** `strict` shoxida
+`modeUnchanged` tekshiriladi, `legacy` shoxida esa ikkala maydon `guardedFieldsUnchanged`
+ro'yxatida. Ilgari `strict` shoxi faqat `collectionRole >= 3` ga qarardi, ya'ni to'plam
+admini (maydon admini bo'lmasa ham) `permissions` ni `legacy` ga qaytarib, butun
+cheklovni bir yozuvda bekor qila olardi. `visibility` ham shu sababdan qo'shildi:
+`legacy` da u umuman qo'riqlanmagan edi.
+
+**`allow list` qo'riqlanmaydi — bu ataylab.** `restricted` to'plamning `baseUrl`,
+headerlari va `auth` tokeni ro'yxat so'rovida maydon a'zosiga ko'rinadi. Qoida bilan
+hal qilib bo'lmaydi: `list` bahosida `resource.data` bo'sh bo'ladi, shuning uchun
+`resource.data.get('visibility', 'all')` har doim standart qiymatni qaytaradi va
+tekshiruv hech narsani to'smaydi (emulyatorda sinab ko'rilgan). To'g'ri yechim —
+hujjatga denormalizatsiya qilingan `readers` massivi, klient so'rovida
+`where('readers', 'array-contains-any', [...])` va mavjud hujjatlar uchun migratsiya.
+Hozircha ilova `visibility` ni hech qachon yozmaydi, shuning uchun teshik uyquda.
+
 `users/{uid}` ga yozishda `email` **auth tokenidagi email bilan mos** kelishi shart.
 Aks holda foydalanuvchi o'z hujjatiga begona email yozib qo'yishi mumkin edi, va
 o'sha odamni taklif qilgan admin `findByEmail` orqali hujumchining `uid` ini olib,

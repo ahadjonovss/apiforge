@@ -108,7 +108,13 @@ service cloud.firestore {
     }
 
     function guardedFieldsUnchanged(before, after) {
-      return !after.diff(before).affectedKeys().hasAny(['access', 'accessIndex', 'permissions']);
+      return !after.diff(before).affectedKeys()
+        .hasAny(['access', 'accessIndex', 'permissions', 'visibility']);
+    }
+
+    function modeUnchanged(before, after) {
+      return after.get('permissions', 'legacy') == before.get('permissions', 'legacy')
+        && after.get('visibility', 'all') == before.get('visibility', 'all');
     }
 
     function editorFieldsOnly(before, after) {
@@ -228,9 +234,15 @@ service cloud.firestore {
           && (
             isStrict(resource.data)
               ? (
-                editorFieldsOnly(resource.data, request.resource.data)
-                  ? collectionRole(workspaceId, resource.data) >= 2
-                  : collectionRole(workspaceId, resource.data) >= 3
+                (
+                  modeUnchanged(resource.data, request.resource.data)
+                  || isAdminOf(workspaceId)
+                )
+                && (
+                  editorFieldsOnly(resource.data, request.resource.data)
+                    ? collectionRole(workspaceId, resource.data) >= 2
+                    : collectionRole(workspaceId, resource.data) >= 3
+                )
               )
               : (
                 guardedFieldsUnchanged(resource.data, request.resource.data)
