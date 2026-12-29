@@ -148,6 +148,27 @@ Aks holda foydalanuvchi o'z hujjatiga begona email yozib qo'yishi mumkin edi, va
 o'sha odamni taklif qilgan admin `findByEmail` orqali hujumchining `uid` ini olib,
 uni ish maydoniga qo'shib yuborardi.
 
+## Nega tashkilot qatlami yo'q
+
+Bir muddat ish maydonlari ustida `organizations/` qatlami bor edi. Olib tashlandi, chunki
+u maydonning nusxasi edi: aynan o'sha `name`, `description`, `ownerId`, `memberIds` va
+aynan o'sha `owner | admin | member` rollari, aynan o'sha "rolni faqat ega o'zgartiradi"
+qoidasi. Ya'ni ikki xil tushuncha emas, bitta tushunchaning ikki nusxasi — va ular
+bir-biridan uzilib qolardi.
+
+Natijada dostup uch qatlamga bo'linib ketgandi: tashkilot a'zosi → maydon a'zosi → to'plam
+granti. Uchinchisi (`accessIndex` bilan viewer/editor/admin) "faqat ayrim odamlar bu
+to'plamni ko'rsin" degan ishni allaqachon bajaradi, ya'ni o'rtadagi qatlam baribir ortiqcha
+edi.
+
+Qoidalar tomonidan narxi ham bor edi: har bir `isMemberOf` chaqirig'i `orgGate` orqali
+qo'shimcha `get()` sarflardi, chiqarilgan odamning dostupi ikki joyda tekshirilardi, maydonga
+odam qo'shish esa avval uni tashkilotga qo'shishni talab qilardi.
+
+Agar kelajakda bir nechta maydonni qamrab turadigan **bitta odamlar ro'yxati** kerak bo'lsa,
+uni qaytarishdan oldin shuni o'ylash kerak: bu haqiqatan yangi tushunchami, yoki maydonning
+o'zi shu ishni bajara oladimi.
+
 ## Ma'lumot modeli
 
 ```
@@ -231,42 +252,6 @@ katalogda faqat email, ism va avatar bor.
 `workspaces` ro'yxati `memberIds array-contains` + `createdAt desc` bo'yicha
 so'raladi — bu kompozit indeks talab qiladi, u `firestore.indexes.json` da.
 Emulyator indekssiz ham ishlaydi, real Firestore esa yo'q.
-
-## Tashkilotlar
-
-Ish maydonlari ustida ixtiyoriy daraja: tashkilot odamlarni birlashtiradi, ish maydoniga
-dostup esa baribir maydonning o'zida beriladi.
-
-```
-organizations/{oid}                  name, description, ownerId, memberIds[]
-organizations/{oid}/members/{uid}    email, displayName, role (owner | admin | member)
-workspaces/{wid}.organizationId      tashkilot ichidagi maydonda bor; shaxsiyda yo'q (null)
-```
-
-- Rollar maydondagidek: `owner`, `admin`, `member`. Rolni faqat `owner` o'zgartiradi, `owner` boshqaga berilmaydi.
-- Tashkilotda maydon yaratadi faqat `owner`/`admin`.
-- **Mavjud maydonni tashkilotga biriktirish mumkin, lekin faqat bir yo'nalishda.** `organizationId`
-  `null` dan tashkilotga o'tadi, keyin esa qotib qoladi — ajratish ham, boshqa tashkilotga ko'chirish
-  ham yo'q (`attachesToOrg` aynan shu o'tishni tekshiradi). Biriktirishni **maydon egasi** qiladi va u
-  o'sha tashkilotning admini bo'lishi shart: aks holda maydon admini uni o'z tashkilotiga biriktirib,
-  `orgGate` orqali qolgan a'zolarni bir yozuvda ko'chadan chiqarib yuborardi.
-- Biriktirish paytida maydonning **barcha a'zolari tashkilotda bo'lishi shart** (qoidada
-  `memberIds.hasOnly(...)`). Aks holda biriktirish o'tib ketardi-yu, tashkilotda yo'q odamlar
-  jimgina dostupdan ayrilardi. Lekin bu boshi berk ko'cha emas: oyna yetishmayotganlarni ism-ismi
-  bilan ko'rsatadi va tugma bosilganda use case avval ularni tashkilotga `member` qilib qo'shadi,
-  keyin biriktiradi. Ya'ni odam qo'shilishi **ko'rinib turadi**, jimgina sodir bo'lmaydi.
-- Oynada bir vaqtda **bir nechta maydon** tanlanadi; yetishmayotgan odamlar ro'yxati tanlanganlarning
-  **birlashmasi** bo'yicha hisoblanadi (`organizationGap` takrorlarni tashlaydi).
-- Maydonga faqat tashkilot a'zosini qo'shish mumkin (qoida `members` yozuvida ham, `memberIds` o'zgarishida ham tekshiradi). UI'da email o'rniga tashkilot a'zolaridan tanlanadi.
-- **Tashkilotdan chiqarilgan odam maydonlarga dostupini darhol yo'qotadi:** `isMemberOf` va `isAdminOf` ichida `orgGate` bor, shuning uchun maydonning `memberIds` ro'yxati eskirib qolsa ham kontentga yo'l yopiq. Maydon hujjatining `allow update` i ham `orgGateOn(resource.data)` bilan yopiladi — ilgari u xom `memberIds` ga qarardi va chiqarilgan odam maydon nomini hamon o'zgartira olardi. `orgGateOn` hujjatning o'zidan o'qiydi, shuning uchun qo'shimcha `get()` sarflamaydi.
-- Maydon hujjatining o'zi (nom, `memberIds`) ro'yxat so'rovi uchun o'qilishda qoladi. `allow delete` ham gate'siz: egasi tashkilotdan chiqarilsa ham o'z maydonini o'chira oladi — aks holda maydon umuman o'chmaydigan bo'lib qolardi, chunki uni faqat ega o'chiradi.
-- Tashkilot admini maydonlarni **avtomatik ko'rmaydi** — u ham maydonga alohida qo'shiladi. Maydonlar ro'yxati `memberIds array-contains` bilan o'qiladi, qoidada `get()` limiti ham bor.
-- Tashkilotni o'chirish yo'q (`allow delete: if false`): maydonlar o'chgan hujjatga murojaat qilib qulflanib qolardi.
-- Tashkilotdan chiqarish maydonlardagi eski `members` yozuvlarini tozalamaydi; ular dostup bermaydi, faqat ro'yxatda qoladi.
-- Maydonlar uchun ro'yxatdan o'tmagan emailga taklif hali yo'q: faqat `users/` katalogidagi odamlar.
-
-Tashkilot a'zolarini maydon servisi `OrganizationDirectory` porti orqali oladi
-(`workspaces/composition.ts`), shuning uchun `workspaces` `organizations` presentation'iga bog'lanmaydi.
 
 ## Body turlari va fayllar
 

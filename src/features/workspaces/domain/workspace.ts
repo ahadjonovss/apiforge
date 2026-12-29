@@ -3,12 +3,6 @@ export type WorkspaceRole = 'owner' | 'admin' | 'member'
 
 export const WORKSPACE_ROLES: WorkspaceRole[] = ['owner', 'admin', 'member']
 
-export function attachableWorkspaces(workspaces: Workspace[], userId: string): Workspace[] {
-  return workspaces.filter(
-    (workspace) => workspace.organizationId === null && workspace.ownerId === userId,
-  )
-}
-
 export interface Workspace {
   id: string
   name: string
@@ -18,7 +12,6 @@ export interface Workspace {
   docs: string
   script: string
   ownerId: string
-  organizationId: string | null
   memberIds: string[]
   createdAt: number
   updatedAt: number

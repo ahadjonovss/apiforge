@@ -7,7 +7,6 @@ export interface CreateWorkspaceInput {
   icon: string
   color: EntityColor
   owner: { id: string; email: string; displayName: string | null; photoUrl: string | null }
-  organizationId?: string | null
 }
 
 export interface AddMemberInput {
@@ -34,7 +33,6 @@ export interface WorkspaceGateway {
   get(workspaceId: string): Promise<Workspace | null>
   create(input: CreateWorkspaceInput): Promise<Workspace>
   update(workspaceId: string, patch: WorkspacePatch): Promise<void>
-  attachToOrganization(workspaceId: string, organizationId: string): Promise<void>
   saveDocs(workspaceId: string, docs: string): Promise<void>
   saveScript(workspaceId: string, script: string): Promise<void>
   remove(workspaceId: string): Promise<void>

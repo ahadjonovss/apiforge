@@ -1,7 +1,5 @@
 export { useWorkspacesStore } from './presentation/workspaces-store'
-export { workspaceService } from './composition'
-export type { LookedUpUser } from './domain/user-lookup'
 export { WorkspaceFormDialog } from './presentation/workspace-form-dialog'
 export { RoleBadge } from './presentation/role-badge'
-export { attachableWorkspaces, canManage, canManageCollections, roleOf } from './domain/workspace'
+export { canManage, canManageCollections, roleOf } from './domain/workspace'
 export type { Workspace, WorkspaceMember, WorkspaceRole } from './domain/workspace'

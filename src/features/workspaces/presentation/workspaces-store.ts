@@ -19,15 +19,8 @@ interface WorkspacesState {
   createWorkspace: (
     values: WorkspaceValues,
     owner: { id: string; email: string; displayName: string | null; photoUrl: string | null },
-    organizationId?: string | null,
   ) => Promise<Workspace | null>
   removeWorkspace: (workspaceId: string) => Promise<boolean>
-  attachWorkspaces: (
-    workspaceIds: string[],
-    organizationId: string,
-    userId: string,
-    bringMembers?: boolean,
-  ) => Promise<boolean>
 
   openWorkspace: (workspaceId: string) => Promise<void>
   updateWorkspace: (workspaceId: string, values: WorkspaceValues) => Promise<boolean>
@@ -36,11 +29,6 @@ interface WorkspacesState {
   saveScript: (workspaceId: string, script: string) => Promise<boolean>
 
   addMember: (workspaceId: string, email: string, role: WorkspaceRole) => Promise<boolean>
-  addOrganizationMember: (
-    workspaceId: string,
-    userId: string,
-    role: WorkspaceRole,
-  ) => Promise<boolean>
   removeMember: (workspaceId: string, userId: string) => Promise<boolean>
   changeMemberRole: (
     workspaceId: string,
@@ -107,29 +95,14 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
       }
     },
 
-    createWorkspace: async (values, owner, organizationId = null) => {
+    createWorkspace: async (values, owner) => {
       let created: Workspace | null = null
       await run(async () => {
-        created = await workspaceService.create(values, owner, organizationId)
+        created = await workspaceService.create(values, owner)
         set((state) => ({ workspaces: [created as Workspace, ...state.workspaces] }))
       })
       return created
     },
-
-    attachWorkspaces: (workspaceIds, organizationId, userId, bringMembers = false) =>
-      run(async () => {
-        await workspaceService.attachToOrganization(
-          workspaceIds,
-          organizationId,
-          userId,
-          bringMembers,
-        )
-        set((state) => ({
-          workspaces: state.workspaces.map((item) =>
-            workspaceIds.includes(item.id) ? { ...item, organizationId } : item,
-          ),
-        }))
-      }),
 
     removeWorkspace: (workspaceId) =>
       run(async () => {
@@ -184,12 +157,6 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
     addMember: (workspaceId, email, role) =>
       run(async () => {
         await workspaceService.addMemberByEmail(workspaceId, email, role)
-        await refreshWorkspace(workspaceId)
-      }),
-
-    addOrganizationMember: (workspaceId, userId, role) =>
-      run(async () => {
-        await workspaceService.addOrganizationMember(workspaceId, userId, role)
         await refreshWorkspace(workspaceId)
       }),
 
