@@ -1,3 +1,5 @@
+import { newId } from '@/core/lib/id'
+import { upsertVariable } from '@/features/environments/domain/environment'
 import { createRequest } from '@/features/request/application/request-factory'
 import {
   ImportFailure,
@@ -7,6 +9,7 @@ import {
   type PlannedEnvironment,
 } from '../domain/import-plan'
 import type { ExistingEnvironment, ImportSink } from '../domain/import-sink'
+import { baseUrlVariable, findBaseUrlPrompts, type BaseUrlPrompt } from './base-url-prompts'
 import { parsePostmanFile } from './parse-postman-file'
 
 const WRITE_CONCURRENCY = 25
@@ -38,6 +41,7 @@ export interface ImportProgress {
 
 export interface ApplyOptions {
   choices?: Record<string, ConflictChoice>
+  baseUrls?: Record<number, string>
   onProgress?: (progress: ImportProgress) => void
 }
 
@@ -79,6 +83,13 @@ async function inChunks<T>(
   }
 }
 
+function withBaseUrlValue(plan: ImportPlan, value: string | undefined) {
+  const variable = baseUrlVariable(plan.collection.baseUrl)
+  const trimmed = value?.trim() ?? ''
+  if (!variable || trimmed === '') return plan.collection.variables
+  return upsertVariable(plan.collection.variables, variable, trimmed, newId)
+}
+
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 export function createImportService(sink: ImportSink) {
@@ -104,6 +115,13 @@ export function createImportService(sink: ImportSink) {
       }
 
       return bundle
+    },
+
+    baseUrlPrompts(bundle: ImportBundle): BaseUrlPrompt[] {
+      return findBaseUrlPrompts(
+        bundle.collections.map((item) => item.plan),
+        bundle.environments.map((item) => item.environment),
+      )
     },
 
     async conflicts(
@@ -173,7 +191,7 @@ export function createImportService(sink: ImportSink) {
         }
       }
 
-      for (const plan of plans) {
+      for (const [planIndex, plan] of plans.entries()) {
         const collection = await sink.createCollection(
           workspaceId,
           plan.collection.name,
@@ -185,7 +203,7 @@ export function createImportService(sink: ImportSink) {
           baseUrl: plan.collection.baseUrl,
           headers: plan.collection.headers,
           auth: plan.collection.auth,
-          variables: plan.collection.variables,
+          variables: withBaseUrlValue(plan, options.baseUrls?.[planIndex]),
         })
         step()
 

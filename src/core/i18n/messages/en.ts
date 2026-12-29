@@ -549,6 +549,11 @@ export const en: typeof uz = {
     'Postman globals were imported as an environment — activate it if needed',
   'import.warn.baseUrl':
     'Every request starts with «{{{variable}}}», so it was promoted to the base URL — set its value in the settings variables',
+  'import.baseUrl.title': 'Base URL is not in the file',
+  'import.baseUrl.missing': 'There is no value for «{variable}» in the file — you may not have exported the Postman Environment',
+  'import.baseUrl.placeholder': '«{variable}» still has a sample value: {value}',
+  'import.baseUrl.hint': 'Leave it empty to skip — you can set it later in the settings',
+  'import.baseUrl.skip': 'Skip',
 
   'landing.badge': 'An API workbench for teams',
   'landing.title': 'Your APIs in one place — documented, testable, shared',

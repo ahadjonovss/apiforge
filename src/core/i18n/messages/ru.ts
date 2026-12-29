@@ -549,6 +549,11 @@ export const ru: typeof uz = {
     'Глобальные переменные Postman импортированы как окружение — при необходимости активируйте его',
   'import.warn.baseUrl':
     'Все запросы начинаются с «{{{variable}}}», поэтому он вынесен в base URL — задайте значение в переменных настроек',
+  'import.baseUrl.title': 'Base URL нет в файле',
+  'import.baseUrl.missing': 'Значения «{variable}» нет в файле — возможно, вы не экспортировали Environment из Postman',
+  'import.baseUrl.placeholder': '«{variable}» остался с примерным значением: {value}',
+  'import.baseUrl.hint': 'Если оставить пустым, шаг пропускается — адрес можно задать позже в настройках',
+  'import.baseUrl.skip': 'Пропустить',
 
   'landing.badge': 'Рабочее место для API',
   'landing.title': 'Все ваши API в одном месте — с документацией, тестами и доступом для команды',

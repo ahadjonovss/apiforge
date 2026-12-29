@@ -548,6 +548,11 @@ export const uz = {
     "Postman globals environment sifatida import qilindi — kerak bo'lsa faollashtiring",
   'import.warn.baseUrl':
     "Barcha so'rovlar «{{{variable}}}» bilan boshlangani uchun u base URL sifatida ajratildi — qiymatini sozlamalardagi o'zgaruvchilardan bering",
+  'import.baseUrl.title': "Base URL faylda yo'q",
+  'import.baseUrl.missing': "«{variable}» uchun qiymat faylda yo'q — Postman Environment'ni eksport qilmagan bo'lishingiz mumkin",
+  'import.baseUrl.placeholder': '«{variable}» namunaviy qiymatda qolgan: {value}',
+  'import.baseUrl.hint': "Bo'sh qoldirsangiz o'tkazib yuboriladi — keyin sozlamalardan berishingiz mumkin",
+  'import.baseUrl.skip': "O'tkazib yuborish",
 
   'landing.badge': 'Jamoa uchun API ish stoli',
   'landing.title': 'API’laringiz bir joyda — hujjatlangan, sinaladigan, ulashiladigan',

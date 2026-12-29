@@ -1,11 +1,13 @@
-import { useRef, useState, type DragEvent } from 'react'
+import { useMemo, useRef, useState, type DragEvent } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { AlertTriangle, FileJson, Layers, Trash2, Upload } from 'lucide-react'
 import { cn } from '@/core/lib/cn'
 import { Button } from '@/shared/ui/button'
 import { Modal } from '@/shared/ui/modal'
+import { TextField } from '@/shared/ui/text-field'
 import { useEnvironmentsStore } from '@/features/environments'
 import { importService } from '../composition'
+import { isValidBaseUrl, type BaseUrlPrompt } from '../application/base-url-prompts'
 import type { ImportBundle, ImportProgress } from '../application/import-service'
 import type { ConflictChoice, ImportWarning } from '../domain/import-plan'
 import type { ExistingEnvironment } from '../domain/import-sink'
@@ -41,6 +43,52 @@ function Warnings({ warnings }: { warnings: ImportWarning[] }) {
   )
 }
 
+interface BaseUrlFieldProps {
+  prompt: BaseUrlPrompt
+  value: string
+  onChange: (value: string) => void
+}
+
+function BaseUrlField({ prompt, value, onChange }: BaseUrlFieldProps) {
+  const t = useT()
+  const invalid = value.trim() !== '' && !isValidBaseUrl(value)
+
+  return (
+    <div className="mt-2 rounded-md border border-status-redirect/40 bg-status-redirect/10 p-2.5">
+      <div className="flex items-center gap-2">
+        <AlertTriangle className="size-3.5 shrink-0 text-status-redirect" />
+        <p className="text-[11px] font-medium text-status-redirect">{t('import.baseUrl.title')}</p>
+      </div>
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        {prompt.reason === 'missing'
+          ? t('import.baseUrl.missing', { variable: prompt.variable })
+          : t('import.baseUrl.placeholder', { variable: prompt.variable, value: prompt.value })}
+      </p>
+      <div className="mt-2 flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <TextField
+            label="Base URL"
+            value={value}
+            placeholder="https://api.example.uz"
+            error={invalid ? t('validation.baseUrlInvalid') : undefined}
+            hint={t('import.baseUrl.hint')}
+            onChange={(event) => onChange(event.target.value)}
+          />
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-5"
+          disabled={value === ''}
+          onClick={() => onChange('')}
+        >
+          {t('import.baseUrl.skip')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export function ImportDialog({ workspaceId, open, onClose, onImported }: Props) {
   const t = useT()
   const navigate = useNavigate()
@@ -49,6 +97,7 @@ export function ImportDialog({ workspaceId, open, onClose, onImported }: Props) 
   const [bundle, setBundle] = useState<ImportBundle>(EMPTY)
   const [conflicts, setConflicts] = useState<Record<string, ExistingEnvironment>>({})
   const [choices, setChoices] = useState<Record<string, ConflictChoice>>({})
+  const [baseUrls, setBaseUrls] = useState<Record<number, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [reading, setReading] = useState(false)
@@ -56,11 +105,17 @@ export function ImportDialog({ workspaceId, open, onClose, onImported }: Props) 
   const [progress, setProgress] = useState<ImportProgress | null>(null)
 
   const hasContent = bundle.collections.length > 0 || bundle.environments.length > 0
+  const prompts = useMemo(() => importService.baseUrlPrompts(bundle), [bundle])
+  const hasInvalidBaseUrl = prompts.some((prompt) => {
+    const value = (baseUrls[prompt.index] ?? '').trim()
+    return value !== '' && !isValidBaseUrl(value)
+  })
 
   const reset = () => {
     setBundle(EMPTY)
     setConflicts({})
     setChoices({})
+    setBaseUrls({})
     setError(null)
     setPending(false)
     setReading(false)
@@ -115,12 +170,13 @@ export function ImportDialog({ workspaceId, open, onClose, onImported }: Props) 
   }
 
   const apply = async () => {
-    if (!hasContent) return
+    if (!hasContent || hasInvalidBaseUrl) return
     setPending(true)
     setError(null)
     try {
       const outcome = await importService.apply(workspaceId, bundle, {
         choices,
+        baseUrls,
         onProgress: setProgress,
       })
       if (outcome.environments.created + outcome.environments.overwritten > 0) {
@@ -233,6 +289,16 @@ export function ImportDialog({ workspaceId, open, onClose, onImported }: Props) 
                 <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{fileName}</p>
               </div>
             </div>
+            {prompts
+              .filter((prompt) => prompt.index === index)
+              .map((prompt) => (
+                <BaseUrlField
+                  key={prompt.variable}
+                  prompt={prompt}
+                  value={baseUrls[index] ?? ''}
+                  onChange={(value) => setBaseUrls((current) => ({ ...current, [index]: value }))}
+                />
+              ))}
             <Warnings warnings={plan.warnings} />
           </div>
         ))}
@@ -303,7 +369,7 @@ export function ImportDialog({ workspaceId, open, onClose, onImported }: Props) 
             <Button variant="ghost" size="sm" onClick={close}>
               {t('common.cancel')}
             </Button>
-            <Button size="sm" loading={pending} disabled={!hasContent} onClick={() => void apply()}>
+            <Button size="sm" loading={pending} disabled={!hasContent || hasInvalidBaseUrl} onClick={() => void apply()}>
               {t('import.action')}
             </Button>
           </div>
