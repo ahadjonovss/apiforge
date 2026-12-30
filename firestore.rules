@@ -35,15 +35,47 @@ service cloud.firestore {
       ).data;
     }
 
-    function holdsLevel(col, level) {
-      return ('user:' + request.auth.uid) in col.get('accessIndex', {}).get(level, []);
+    function levelOf(col, key) {
+      return key in col.get('accessIndex', {}).get('admin', []) ? 3
+        : key in col.get('accessIndex', {}).get('editor', []) ? 2
+        : key in col.get('accessIndex', {}).get('viewer', []) ? 1
+        : 0;
+    }
+
+    function orgPath(workspaceId, orgId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/organizations/$(orgId);
+    }
+
+    function orgRole(workspaceId, orgId) {
+      return exists(orgPath(workspaceId, orgId))
+        ? get(orgPath(workspaceId, orgId)).data.get('members', {}).get(request.auth.uid, '')
+        : '';
+    }
+
+    function orgLevel(workspaceId, col) {
+      return col.get('orgId', null) == null ? 0
+        : orgRole(workspaceId, col.orgId) == 'lead' ? 3
+        : orgRole(workspaceId, col.orgId) == 'member' ? levelOf(col, 'org:' + col.orgId)
+        : 0;
+    }
+
+    function userLevel(col) {
+      return levelOf(col, 'user:' + request.auth.uid);
     }
 
     function collectionRole(workspaceId, col) {
-      return isAdminOf(workspaceId) || holdsLevel(col, 'admin') ? 3
-        : holdsLevel(col, 'editor') ? 2
-        : holdsLevel(col, 'viewer') ? 1
-        : 0;
+      return isAdminOf(workspaceId) ? 3
+        : userLevel(col) >= orgLevel(workspaceId, col)
+          ? userLevel(col)
+          : orgLevel(workspaceId, col);
+    }
+
+    function isReader(col) {
+      return col.readers.hasAny(['all', 'user:' + request.auth.uid]);
+    }
+
+    function orgMembersAreWorkspaceMembers(workspaceId, data) {
+      return data.get('members', {}).keys().hasOnly(workspaceOf(workspaceId).data.memberIds);
     }
 
     function canReadCollection(workspaceId, col) {
@@ -71,7 +103,7 @@ service cloud.firestore {
 
     function guardedFieldsUnchanged(before, after) {
       return !after.diff(before).affectedKeys()
-        .hasAny(['access', 'accessIndex', 'permissions', 'visibility']);
+        .hasAny(['access', 'accessIndex', 'readers', 'orgId', 'permissions', 'visibility']);
     }
 
     function modeUnchanged(before, after) {
@@ -134,6 +166,15 @@ service cloud.firestore {
           );
       }
 
+      match /organizations/{orgId} {
+        allow read: if isMemberOf(workspaceId);
+        allow create: if isAdminOf(workspaceId)
+          && orgMembersAreWorkspaceMembers(workspaceId, request.resource.data);
+        allow update: if (isAdminOf(workspaceId) || orgRole(workspaceId, orgId) == 'lead')
+          && orgMembersAreWorkspaceMembers(workspaceId, request.resource.data);
+        allow delete: if isAdminOf(workspaceId);
+      }
+
       match /environments/{environmentId} {
         allow read: if isMemberOf(workspaceId);
         allow write: if isMemberOf(workspaceId)
@@ -142,7 +183,8 @@ service cloud.firestore {
 
       match /collections/{collectionId} {
         allow get: if canReadCollection(workspaceId, resource.data);
-        allow list: if isMemberOf(workspaceId);
+        allow list: if isMemberOf(workspaceId)
+          && (isAdminOf(workspaceId) || isReader(resource.data));
         allow create: if isMemberOf(workspaceId);
         allow update: if isMemberOf(workspaceId)
           && (

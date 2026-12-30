@@ -32,8 +32,8 @@ function assertValid(result: { success: boolean; error?: { issues: { message: st
 
 export function createCollectionService(gateway: CollectionGateway) {
   return {
-    list(workspaceId: string): Promise<ApiCollection[]> {
-      return gateway.list(workspaceId)
+    list(workspaceId: string, viewerId: string): Promise<ApiCollection[]> {
+      return gateway.list(workspaceId, viewerId)
     },
 
     get(workspaceId: string, collectionId: string): Promise<ApiCollection | null> {
@@ -43,13 +43,13 @@ export function createCollectionService(gateway: CollectionGateway) {
     create(
       workspaceId: string,
       values: CollectionValues,
-      teamId: string | null,
+      orgId: string | null,
       createdBy = '',
     ): Promise<ApiCollection> {
       assertValid(collectionSchema.safeParse(values))
       return gateway.create({
         workspaceId,
-        teamId,
+        orgId,
         createdBy,
         name: values.name.trim(),
         description: values.description.trim(),
@@ -98,6 +98,22 @@ export function createCollectionService(gateway: CollectionGateway) {
         )
       }
       return gateway.update(workspaceId, collectionId, patch)
+    },
+
+    setOrg(workspaceId: string, collectionId: string, orgId: string | null): Promise<void> {
+      return gateway.setOrg(workspaceId, collectionId, orgId)
+    },
+
+    refreshReaders(workspaceId: string, collectionIds: string[]): Promise<void> {
+      return gateway.refreshReaders(workspaceId, collectionIds)
+    },
+
+    detachOrg(
+      workspaceId: string,
+      orgId: string,
+      collectionIds: string[],
+    ): Promise<void> {
+      return gateway.detachOrg(workspaceId, orgId, collectionIds)
     },
 
     remove(workspaceId: string, collectionId: string): Promise<void> {

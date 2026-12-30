@@ -7,7 +7,7 @@ import type { Folder } from './folder'
 
 export interface CreateCollectionInput {
   workspaceId: string
-  teamId: string | null
+  orgId: string | null
   name: string
   description: string
   icon: string
@@ -28,7 +28,6 @@ export type CollectionPatch = Partial<
     | 'headers'
     | 'auth'
     | 'variables'
-    | 'teamId'
   >
 >
 
@@ -38,7 +37,7 @@ export interface ReorderWrite {
 }
 
 export interface CollectionGateway {
-  list(workspaceId: string): Promise<ApiCollection[]>
+  list(workspaceId: string, viewerId: string): Promise<ApiCollection[]>
   get(workspaceId: string, collectionId: string): Promise<ApiCollection | null>
   create(input: CreateCollectionInput): Promise<ApiCollection>
   update(workspaceId: string, collectionId: string, patch: CollectionPatch): Promise<void>
@@ -49,6 +48,9 @@ export interface CollectionGateway {
     key: string,
     grant: AccessGrant | null,
   ): Promise<void>
+  setOrg(workspaceId: string, collectionId: string, orgId: string | null): Promise<void>
+  refreshReaders(workspaceId: string, collectionIds: string[]): Promise<void>
+  detachOrg(workspaceId: string, orgId: string, collectionIds: string[]): Promise<void>
   mergeVariables(
     workspaceId: string,
     collectionId: string,

@@ -4,7 +4,9 @@ export type CollectionRole = 'viewer' | 'editor' | 'admin'
 
 export const COLLECTION_ROLES: CollectionRole[] = ['viewer', 'editor', 'admin']
 
-export type SubjectType = 'user'
+export type SubjectType = 'user' | 'org'
+
+export const SUBJECT_TYPES: SubjectType[] = ['user', 'org']
 
 export interface AccessSubject {
   type: SubjectType
@@ -36,7 +38,8 @@ export function parseGrantKey(key: string): AccessSubject | null {
   if (separator < 1) return null
   const type = key.slice(0, separator)
   const id = key.slice(separator + 1)
-  if (!id || type !== 'user') return null
+  if (!id) return null
+  if (type !== 'user' && type !== 'org') return null
   return { type, id }
 }
 
@@ -72,7 +75,7 @@ export function grantsForSubject(
 
 export type AccessIndex = Record<CollectionRole, string[]>
 
-const ROLE_RANK: Record<CollectionRole, number> = { viewer: 1, editor: 2, admin: 3 }
+export const ROLE_RANK: Record<CollectionRole, number> = { viewer: 1, editor: 2, admin: 3 }
 
 export function buildAccessIndex(access: Record<string, AccessGrant>): AccessIndex {
   const index: AccessIndex = { viewer: [], editor: [], admin: [] }
@@ -91,4 +94,39 @@ export function sameAccessIndex(a: AccessIndex | undefined, b: AccessIndex): boo
     const right = [...b[level]].sort()
     return left.length === right.length && left.every((key, i) => key === right[i])
   })
+}
+
+export type CollectionVisibility = 'all' | 'restricted'
+
+export type CollectionPermissions = 'legacy' | 'strict'
+
+export const READERS_ALL = 'all'
+
+export function readerToken(userId: string): string {
+  return `user:${userId}`
+}
+
+export function viewerTokens(userId: string): string[] {
+  return [READERS_ALL, readerToken(userId)]
+}
+
+export function buildReaders(
+  visibility: CollectionVisibility,
+  access: Record<string, AccessGrant>,
+  orgMemberIds: string[],
+): string[] {
+  if (visibility !== 'restricted') return [READERS_ALL]
+  const tokens = new Set<string>()
+  for (const key of Object.keys(access)) {
+    const subject = parseGrantKey(key)
+    if (subject?.type === 'user') tokens.add(readerToken(subject.id))
+  }
+  for (const userId of orgMemberIds) tokens.add(readerToken(userId))
+  return [...tokens].sort()
+}
+
+export function sameReaders(a: string[] | undefined, b: string[]): boolean {
+  if (!a) return false
+  const left = [...a].sort()
+  return left.length === b.length && left.every((token, index) => token === b[index])
 }

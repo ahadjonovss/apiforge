@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { DataFailure, type DataErrorDetail } from '@/core/domain/data-error'
 import { newId } from '@/core/lib/id'
+import { useAuthStore } from '@/features/auth'
 import type { RequestDef } from '@/features/request/domain/request'
 import { isEmptyPlan, planReorder, type DropPosition, type NodeRef } from '../application/reorder'
 import { collectionService } from '../composition'
@@ -34,9 +35,14 @@ interface CollectionsState {
   createCollection: (
     workspaceId: string,
     values: CollectionValues,
-    teamId: string | null,
+    orgId: string | null,
     createdBy?: string,
   ) => Promise<ApiCollection | null>
+  setCollectionOrg: (
+    workspaceId: string,
+    collectionId: string,
+    orgId: string | null,
+  ) => Promise<boolean>
   grantAccess: (
     workspaceId: string,
     collectionId: string,
@@ -185,7 +191,8 @@ export const useCollectionsStore = create<CollectionsState>((set, get) => {
     loadCollections: async (workspaceId) => {
       set({ loading: true, error: null })
       try {
-        const collections = await collectionService.list(workspaceId)
+        const viewerId = useAuthStore.getState().user?.id ?? ''
+        const collections = await collectionService.list(workspaceId, viewerId)
         set({ collections, loading: false })
         const counts = await Promise.all(
           collections.map(async (item) => [
@@ -199,14 +206,27 @@ export const useCollectionsStore = create<CollectionsState>((set, get) => {
       }
     },
 
-    createCollection: async (workspaceId, values, teamId, createdBy = '') => {
+    createCollection: async (workspaceId, values, orgId, createdBy = '') => {
       let created: ApiCollection | null = null
       await run(async () => {
-        created = await collectionService.create(workspaceId, values, teamId, createdBy)
+        created = await collectionService.create(workspaceId, values, orgId, createdBy)
         set((state) => ({ collections: [...state.collections, created as ApiCollection] }))
       })
       return created
     },
+
+    setCollectionOrg: (workspaceId, collectionId, orgId) =>
+      run(async () => {
+        await collectionService.setOrg(workspaceId, collectionId, orgId)
+        const apply = (item: ApiCollection): ApiCollection =>
+          item.id === collectionId
+            ? { ...item, orgId, visibility: orgId ? 'restricted' : 'all' }
+            : item
+        set((state) => ({
+          collections: state.collections.map(apply),
+          current: state.current ? apply(state.current) : null,
+        }))
+      }),
 
     grantAccess: (workspaceId, collectionId, subject, role, actorId) =>
       run(async () => {
