@@ -5,11 +5,9 @@ import {
   getCountFromServer,
   getDoc,
   getDocs,
-  query,
   runTransaction,
   setDoc,
   updateDoc,
-  where,
   writeBatch,
   type DocumentData,
   type QueryDocumentSnapshot,
@@ -24,16 +22,7 @@ import {
 } from '@/features/environments/domain/environment'
 import { createRequest } from '@/features/request/application/request-factory'
 import type { RequestDef } from '@/features/request/domain/request'
-import {
-  buildAccessIndex,
-  buildReaders,
-  grantKey,
-  sameAccessIndex,
-  sameReaders,
-  viewerTokens,
-  type AccessGrant,
-  type CollectionVisibility,
-} from '../domain/access'
+import { buildAccessIndex, sameAccessIndex, type AccessGrant } from '../domain/access'
 import { COLLECTION_APPEARANCE, readAppearance } from '@/core/domain/entity-appearance'
 import type { ApiCollection } from '../domain/collection'
 import type { Folder } from '../domain/folder'
@@ -45,7 +34,6 @@ import type {
 
 const WORKSPACES = 'workspaces'
 const COLLECTIONS = 'collections'
-const ORGANIZATIONS = 'organizations'
 const ENDPOINTS = 'endpoints'
 const FOLDERS = 'folders'
 const BATCH_LIMIT = 400
@@ -62,52 +50,17 @@ function toFolder(collectionId: string, id: string, data: DocumentData): Folder 
   }
 }
 
-function toOrgId(data: DocumentData): string | null {
-  return data.orgId ?? data.teamId ?? null
-}
-
-function toVisibility(data: DocumentData): CollectionVisibility {
-  return data.visibility === 'restricted' ? 'restricted' : 'all'
-}
-
 function toAccess(data: DocumentData): Record<string, AccessGrant> {
-  const orgId = toOrgId(data)
-  const raw =
-    data.access && typeof data.access === 'object'
-      ? (data.access as Record<string, AccessGrant>)
-      : {}
-
-  const access: Record<string, AccessGrant> = {}
-  for (const [key, value] of Object.entries(raw)) {
-    access[key.startsWith('team:') ? `org:${key.slice('team:'.length)}` : key] = value
+  if (data.access && typeof data.access === 'object') {
+    return data.access as Record<string, AccessGrant>
   }
-
-  if (orgId && !access[`org:${orgId}`]) {
-    access[`org:${orgId}`] = {
+  if (!data.teamId) return {}
+  return {
+    [`team:${data.teamId}`]: {
       role: 'editor',
       addedAt: data.createdAt ?? 0,
       addedBy: data.ownerId ?? '',
-    }
-  }
-  return access
-}
-
-async function orgMemberIdsOf(workspaceId: string, orgId: string | null): Promise<string[]> {
-  if (!orgId) return []
-  const snapshot = await getDoc(doc(db, WORKSPACES, workspaceId, ORGANIZATIONS, orgId))
-  const members = snapshot.exists() ? snapshot.data().members : null
-  return members && typeof members === 'object' ? Object.keys(members) : []
-}
-
-function derived(
-  visibility: CollectionVisibility,
-  access: Record<string, AccessGrant>,
-  memberIds: string[],
-) {
-  return {
-    access,
-    accessIndex: buildAccessIndex(access),
-    readers: buildReaders(visibility, access, memberIds),
+    },
   }
 }
 
@@ -115,7 +68,7 @@ function toCollection(workspaceId: string, id: string, data: DocumentData): ApiC
   return {
     id,
     workspaceId,
-    orgId: toOrgId(data),
+    teamId: data.teamId ?? null,
     name: data.name ?? '',
     description: data.description ?? '',
     labels: data.labels ?? [],
@@ -126,7 +79,6 @@ function toCollection(workspaceId: string, id: string, data: DocumentData): ApiC
     auth: data.auth ?? { mode: 'none' },
     variables: data.variables ?? [],
     access: toAccess(data),
-    visibility: toVisibility(data),
     createdAt: data.createdAt ?? 0,
     updatedAt: data.updatedAt ?? 0,
   }
@@ -136,61 +88,27 @@ function toEndpoint(id: string, data: DocumentData): RequestDef {
   return createRequest({ ...(data as Partial<RequestDef>), id })
 }
 
-const MEMBERS = 'members'
-
-async function isWorkspaceAdmin(workspaceId: string, viewerId: string): Promise<boolean> {
-  if (!viewerId) return false
-  try {
-    const snapshot = await getDoc(doc(db, WORKSPACES, workspaceId, MEMBERS, viewerId))
-    const role = snapshot.exists() ? snapshot.data().role : null
-    return role === 'owner' || role === 'admin'
-  } catch {
-    return false
-  }
-}
-
-function sortCollections(workspaceId: string, entries: QueryDocumentSnapshot[]): ApiCollection[] {
-  return entries
-    .map((entry) => toCollection(workspaceId, entry.id, entry.data()))
-    .sort((a, b) => a.createdAt - b.createdAt)
-}
-
-async function backfillIndexes(workspaceId: string, entries: QueryDocumentSnapshot[]) {
+async function backfillAccessIndex(entries: QueryDocumentSnapshot[]) {
   const batch = writeBatch(db)
   let pending = 0
   for (const entry of entries) {
-    const data = entry.data()
-    const access = toAccess(data)
-    const memberIds = await orgMemberIdsOf(workspaceId, toOrgId(data)).catch(() => [])
-    const next = derived(toVisibility(data), access, memberIds)
-    if (sameAccessIndex(data.accessIndex, next.accessIndex) && sameReaders(data.readers, next.readers)) {
-      continue
-    }
-    batch.update(entry.ref, next)
+    const access = toAccess(entry.data())
+    const index = buildAccessIndex(access)
+    if (sameAccessIndex(entry.data().accessIndex, index)) continue
+    batch.update(entry.ref, { access, accessIndex: index })
     pending += 1
   }
   if (pending > 0) await batch.commit().catch(() => undefined)
 }
 
 export const firestoreCollectionGateway: CollectionGateway = {
-  async list(workspaceId, viewerId) {
-    const reference = collection(db, WORKSPACES, workspaceId, COLLECTIONS)
-
-    if (await isWorkspaceAdmin(workspaceId, viewerId)) {
-      try {
-        const snapshot = await getDocs(reference)
-        void backfillIndexes(workspaceId, snapshot.docs)
-        return sortCollections(workspaceId, snapshot.docs)
-      } catch {
-        // fall through to the scoped query
-      }
-    }
-
+  async list(workspaceId) {
     try {
-      const snapshot = await getDocs(
-        query(reference, where('readers', 'array-contains-any', viewerTokens(viewerId))),
-      )
-      return sortCollections(workspaceId, snapshot.docs)
+      const snapshot = await getDocs(collection(db, WORKSPACES, workspaceId, COLLECTIONS))
+      void backfillAccessIndex(snapshot.docs)
+      return snapshot.docs
+        .map((entry) => toCollection(workspaceId, entry.id, entry.data()))
+        .sort((a, b) => a.createdAt - b.createdAt)
     } catch (error) {
       throw toDataFailure(error)
     }
@@ -207,23 +125,21 @@ export const firestoreCollectionGateway: CollectionGateway = {
     }
   },
 
-  async create({ workspaceId, orgId, name, description, icon, color, createdBy }: CreateCollectionInput) {
+  async create({ workspaceId, teamId, name, description, icon, color, createdBy }: CreateCollectionInput) {
     try {
       const id = newId()
       const now = Date.now()
-      const visibility: CollectionVisibility = orgId ? 'restricted' : 'all'
       const access: Record<string, AccessGrant> = {}
-      if (orgId) {
-        access[`org:${orgId}`] = { role: 'editor', addedAt: now, addedBy: createdBy ?? '' }
+      if (teamId) {
+        access[`team:${teamId}`] = { role: 'editor', addedAt: now, addedBy: createdBy ?? '' }
       }
       if (createdBy) {
         access[`user:${createdBy}`] = { role: 'admin', addedAt: now, addedBy: createdBy }
       }
-      const memberIds = await orgMemberIdsOf(workspaceId, orgId)
       const created: ApiCollection = {
         id,
         workspaceId,
-        orgId,
+        teamId,
         name,
         description,
         labels: [],
@@ -235,7 +151,6 @@ export const firestoreCollectionGateway: CollectionGateway = {
         auth: { mode: 'none' },
         variables: [],
         access,
-        visibility,
         createdAt: now,
         updatedAt: now,
       }
@@ -243,7 +158,7 @@ export const firestoreCollectionGateway: CollectionGateway = {
       await setDoc(
         doc(db, WORKSPACES, workspaceId, COLLECTIONS, id),
         stripUndefined({
-          orgId: created.orgId,
+          teamId: created.teamId,
           name: created.name,
           description: created.description,
           labels: created.labels,
@@ -254,9 +169,8 @@ export const firestoreCollectionGateway: CollectionGateway = {
           headers: created.headers,
           auth: created.auth,
           variables: created.variables,
-          visibility,
-          permissions: orgId ? 'strict' : 'legacy',
-          ...derived(visibility, created.access, memberIds),
+          access: created.access,
+          accessIndex: buildAccessIndex(created.access),
           createdAt: now,
           updatedAt: now,
         }),
@@ -299,90 +213,18 @@ export const firestoreCollectionGateway: CollectionGateway = {
   async setAccess(workspaceId, collectionId, key, grant) {
     try {
       const ref = doc(db, WORKSPACES, workspaceId, COLLECTIONS, collectionId)
-      const snapshot = await getDoc(ref)
-      if (!snapshot.exists()) return
-      const memberIds = await orgMemberIdsOf(workspaceId, toOrgId(snapshot.data()))
-
-      await runTransaction(db, async (transaction) => {
-        const fresh = await transaction.get(ref)
-        if (!fresh.exists()) return
-        const access = { ...toAccess(fresh.data()) }
-        if (grant) access[key] = grant
-        else delete access[key]
-        transaction.update(ref, {
-          ...derived(toVisibility(fresh.data()), access, memberIds),
-          updatedAt: Date.now(),
-        })
-      })
-    } catch (error) {
-      throw toDataFailure(error)
-    }
-  },
-
-  async setOrg(workspaceId, collectionId, orgId) {
-    try {
-      const ref = doc(db, WORKSPACES, workspaceId, COLLECTIONS, collectionId)
-      const memberIds = await orgMemberIdsOf(workspaceId, orgId)
-
       await runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(ref)
         if (!snapshot.exists()) return
-        const previous = toOrgId(snapshot.data())
         const access = { ...toAccess(snapshot.data()) }
-        if (previous) delete access[`org:${previous}`]
-        const now = Date.now()
-        if (orgId) {
-          access[grantKey({ type: 'org', id: orgId })] = {
-            role: 'editor',
-            addedAt: now,
-            addedBy: '',
-          }
-        }
-        const visibility: CollectionVisibility = orgId ? 'restricted' : 'all'
+        if (grant) access[key] = grant
+        else delete access[key]
         transaction.update(ref, {
-          orgId,
-          visibility,
-          permissions: orgId ? 'strict' : 'legacy',
-          ...derived(visibility, access, memberIds),
-          updatedAt: now,
-        })
-      })
-    } catch (error) {
-      throw toDataFailure(error)
-    }
-  },
-
-  async refreshReaders(workspaceId, collectionIds) {
-    try {
-      for (const collectionId of collectionIds) {
-        const ref = doc(db, WORKSPACES, workspaceId, COLLECTIONS, collectionId)
-        const snapshot = await getDoc(ref)
-        if (!snapshot.exists()) continue
-        const data = snapshot.data()
-        const memberIds = await orgMemberIdsOf(workspaceId, toOrgId(data))
-        const next = derived(toVisibility(data), toAccess(data), memberIds)
-        if (sameReaders(data.readers, next.readers)) continue
-        await updateDoc(ref, { ...next, updatedAt: Date.now() })
-      }
-    } catch (error) {
-      throw toDataFailure(error)
-    }
-  },
-
-  async detachOrg(workspaceId, orgId, collectionIds) {
-    try {
-      for (const collectionId of collectionIds) {
-        const ref = doc(db, WORKSPACES, workspaceId, COLLECTIONS, collectionId)
-        const snapshot = await getDoc(ref)
-        if (!snapshot.exists() || toOrgId(snapshot.data()) !== orgId) continue
-        const access = { ...toAccess(snapshot.data()) }
-        delete access[`org:${orgId}`]
-        await updateDoc(ref, {
-          orgId: null,
-          ...derived('restricted', access, []),
+          access,
+          accessIndex: buildAccessIndex(access),
           updatedAt: Date.now(),
         })
-      }
+      })
     } catch (error) {
       throw toDataFailure(error)
     }

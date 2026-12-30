@@ -33,26 +33,7 @@ export function buildAccessIndex(access: Record<string, Grant>) {
   return index
 }
 
-export function buildReaders(
-  access: Record<string, Grant>,
-  visibility: string,
-  orgMemberIds: string[] = [],
-) {
-  if (visibility !== 'restricted') return ['all']
-  const tokens = new Set<string>()
-  for (const key of Object.keys(access)) {
-    if (key.startsWith('user:')) tokens.add(key)
-  }
-  for (const uid of orgMemberIds) tokens.add(`user:${uid}`)
-  return [...tokens].sort()
-}
-
-export function collectionDoc(
-  access: Record<string, Grant>,
-  extra: { visibility?: string; orgId?: string; orgMemberIds?: string[] } & object = {},
-) {
-  const { orgMemberIds = [], ...rest } = extra as { orgMemberIds?: string[] } & Record<string, unknown>
-  const visibility = (rest.visibility as string) ?? 'all'
+export function collectionDoc(access: Record<string, Grant>, extra: object = {}) {
   return {
     name: 'Collection',
     baseUrl: '',
@@ -60,18 +41,10 @@ export function collectionDoc(
     variables: [],
     access,
     accessIndex: buildAccessIndex(access),
-    readers: buildReaders(access, visibility, orgMemberIds),
     createdAt: 1,
     updatedAt: 1,
-    ...rest,
+    ...extra,
   }
-}
-
-export const ORG = 'org1'
-export const ORG_COLLECTION = 'colOrg'
-
-export function viewerTokens(uid: string) {
-  return ['all', `user:${uid}`]
 }
 
 export const USERS = {
@@ -85,8 +58,6 @@ export const USERS = {
   editorTeam: { role: 'member' as const },
   adminTeam: { role: 'member' as const },
   backend: { role: 'member' as const },
-  orgLead: { role: 'member' as const },
-  orgMember: { role: 'member' as const },
 }
 
 export type UserId = keyof typeof USERS
@@ -145,34 +116,6 @@ export async function seed(env: RulesTestEnvironment, mode: Mode = 'strict') {
         url: '',
       })
     }
-
-    await setDoc(doc(db, 'workspaces', WS, 'organizations', ORG), {
-      name: 'Backend',
-      description: '',
-      members: { orgLead: 'lead', orgMember: 'member' },
-      createdAt: 1,
-      updatedAt: 1,
-    })
-
-    const orgAccess: Record<string, Grant> = { [`org:${ORG}`]: grant('editor') }
-    await setDoc(
-      doc(db, 'workspaces', WS, 'collections', ORG_COLLECTION),
-      collectionDoc(orgAccess, {
-        ...flag,
-        orgId: ORG,
-        visibility: 'restricted',
-        orgMemberIds: ['orgLead', 'orgMember'],
-      }),
-    )
-    await setDoc(doc(db, 'workspaces', WS, 'collections', ORG_COLLECTION, 'endpoints', 'e1'), {
-      name: 'Endpoint',
-      url: '',
-    })
-    await setDoc(doc(db, 'workspaces', WS, 'collections', ORG_COLLECTION, 'folders', 'f1'), {
-      name: 'Folder',
-      parentId: null,
-      order: 0,
-    })
 
     await setDoc(doc(db, 'workspaces', WS, 'environments', 'env1'), {
       name: 'Env',

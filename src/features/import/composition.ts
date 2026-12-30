@@ -8,7 +8,7 @@ const sink: ImportSink = {
   createCollection: (workspaceId, name, description) =>
     firestoreCollectionGateway.create({
       workspaceId,
-      orgId: null,
+      teamId: null,
       name,
       description,
       ...COLLECTION_APPEARANCE,

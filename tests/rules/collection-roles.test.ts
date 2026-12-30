@@ -1,6 +1,6 @@
 import type { RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
-import { deleteDoc, deleteField, doc, getDoc, getDocs, collection, query, setDoc, updateDoc, where } from 'firebase/firestore'
+import { deleteDoc, deleteField, doc, getDoc, getDocs, collection, setDoc, updateDoc } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import {
   OPEN_COLLECTION,
@@ -12,7 +12,6 @@ import {
   createEnv,
   grant,
   seed,
-  viewerTokens,
   type UserId,
 } from './fixtures'
 
@@ -64,8 +63,6 @@ const ROWS: Row[] = [
   { actor: 'viewerTeam', ...viewerRow },
   { actor: 'editorTeam', ...editorRow },
   { actor: 'adminTeam', ...adminRow },
-  { actor: 'orgLead', ...viewerRow },
-  { actor: 'orgMember', ...viewerRow },
   { actor: 'outsider', read: false, ...none },
   { actor: 'anon', read: false, ...none },
 ]
@@ -80,23 +77,8 @@ describe.each(ROWS)('strict, роль: $actor', (row) => {
   test('читает коллекцию', () =>
     verdict(row.read, getDoc(doc(db(), ...col()))))
 
-  test('список коллекций без фильтра: только админы пространства', () => {
-    const elevated = row.actor === 'owner' || row.actor === 'admin'
-    return verdict(elevated, getDocs(collection(db(), 'workspaces', WS, 'collections')))
-  })
-
-  test('список коллекций по readers доступен любому участнику', () => {
-    const member = row.actor !== 'outsider' && row.actor !== 'anon'
-    return verdict(
-      member,
-      getDocs(
-        query(
-          collection(db(), 'workspaces', WS, 'collections'),
-          where('readers', 'array-contains-any', viewerTokens(row.actor)),
-        ),
-      ),
-    )
-  })
+  test('читает список коллекций', () =>
+    verdict(row.read, getDocs(collection(db(), 'workspaces', WS, 'collections'))))
 
   test('читает папки и запросы', async () => {
     await verdict(row.read, getDoc(doc(db(), ...col(), 'folders', 'f1')))

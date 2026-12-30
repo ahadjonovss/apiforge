@@ -41,8 +41,7 @@ src/
   shared/       qayta ishlatiladigan "soqov" UI
   features/
     auth/         domain → application → infrastructure → presentation
-    workspaces/   ish maydonlari, a'zolar
-    organizations/ maydon ichidagi guruhlar va ularning to'plamlari
+    workspaces/   ish maydonlari, a'zolar, jamoalar
     collections/  API to'plamlari va endpointlar
     users/        email → uid katalogi (a'zo qo'shish uchun)
     request/      so'rov yuborish
@@ -108,21 +107,16 @@ Ikki daraja, bir-biridan mustaqil:
 | Daraja | Qayerda | Qiymatlar |
 |---|---|---|
 | Ish maydoni | `workspaces/{wid}/members/{uid}.role` | `owner`, `admin`, `member` |
-| Tashkilot | `workspaces/{wid}/organizations/{oid}.members[uid]` | `lead`, `member` |
-| To'plam | `collections/{cid}.access['user:…' \| 'org:…']` | `viewer`, `editor`, `admin` |
+| Jamoa | `teams/{tid}.members[uid]` | `lead`, `member` |
 
-`Organization.members` — **map** (`uid → rol`), massiv emas: massiv + alohida rollar
-ikki manba bo'lib, bir-biridan uzilib ketardi.
+`Team.members` — **map** (`uid → rol`), massiv emas. Ilgari `memberIds: string[]` edi;
+rollar qo'shilganda massiv + rollar ikki manba bo'lib, bir-biridan uzilib ketardi.
+Gateway eski massivni o'qishda avtomatik map'ga o'giradi, migratsiya skripti kerak emas.
 
 **Qoidalar** (`firestore.rules`), UI emas, haqiqiy chegara:
 
-- tashkilot yaratish/o'chirish — `owner` yoki `admin`
-- tashkilotni tahrirlash va a'zolarini boshqarish — `owner`, `admin` yoki o'sha
-  tashkilotning `lead`i
-- tashkilot a'zolari **ish maydoni a'zosi bo'lishi shart** (`members` kalitlari
-  `memberIds` ichida bo'lishi tekshiriladi), aks holda chiqarilgan odam
-  tashkilot orqali qaytib kirardi
-- a'zo qo'shish/chiqarish (ish maydoni) — `owner` yoki `admin`
+- jamoalarni yaratish/tahrirlash/o'chirish — `owner` yoki `admin`
+- a'zo qo'shish/chiqarish — `owner` yoki `admin`
 - **rolni o'zgartirish — faqat `owner`**
 - o'z rolini o'zi o'zgartira olmaydi (aks holda oxirgi admin o'zini tushirib,
   ish maydonini boshqaruvsiz qoldirardi)
@@ -140,81 +134,40 @@ admini (maydon admini bo'lmasa ham) `permissions` ni `legacy` ga qaytarib, butun
 cheklovni bir yozuvda bekor qila olardi. `visibility` ham shu sababdan qo'shildi:
 `legacy` da u umuman qo'riqlanmagan edi.
 
-**`allow list` — `readers` massivi orqali.** Ilgari ro'yxat so'rovi umuman
-qo'riqlanmas edi. Sabab: `list` bahosida `resource.data` **bo'sh**, shuning uchun
-`resource.data.get('visibility', 'all')` doim standart qiymatni qaytaradi va
-tekshiruv hech narsani to'smaydi — emulyatorda qayta sinaldi, filtr qo'yilmagan
-so'rov `restricted` to'plamni ham qaytarib berdi.
-
-Ishlaydigan yagona mexanizm — **so'rovning o'ziga majburiy filtr**. Shuning uchun
-har bir to'plam hujjatida denormalizatsiya qilingan `readers` massivi turadi:
-cheklanmagan to'plamda `['all']`, cheklanganda esa `user:<uid>` tokenlari (ochiq
-grantlar + tashkilot a'zolari). Qoida:
-
-```
-allow list: if isMemberOf(wid)
-  && (isAdminOf(wid) || resource.data.readers.hasAny(['all', 'user:' + uid]));
-```
-
-Klient (`firestore-collection-gateway.list`) avval `members/{uid}` dan rolni
-o'qiydi: `owner`/`admin` bo'lsa filtrsiz so'raydi (shu yo'lda eski hujjatlarga
-`readers` ni **backfill** qiladi, xuddi `accessIndex` kabi), aks holda
-`where('readers', 'array-contains-any', ['all', 'user:<uid>'])`. Rolni oldindan
-o'qish ataylab: filtrsiz so'rovni "sinab ko'rish" har bir oddiy a'zoga har safar
-403 beradi.
-
-**Eski ma'lumot haqida ogohlantirish:** `readers` yo'q hujjat hech kimning
-filtrlangan so'roviga tushmaydi. Ular maydon admini ilovani bir marta ochganda
-backfill bo'ladi; shu bo'lgunga qadar oddiy a'zo ularni ro'yxatda ko'rmaydi.
-Migratsiya skripti shu sababdan yozilmagan.
-
-`readers` ham `orgId` ham `guardedFieldsUnchanged` ro'yxatida: `legacy` shoxida
-ularni har qanday a'zo qayta yozib, cheklangan to'plamni ro'yxatga chiqarib
-yuborardi.
+**`allow list` qo'riqlanmaydi — bu ataylab.** `restricted` to'plamning `baseUrl`,
+headerlari va `auth` tokeni ro'yxat so'rovida maydon a'zosiga ko'rinadi. Qoida bilan
+hal qilib bo'lmaydi: `list` bahosida `resource.data` bo'sh bo'ladi, shuning uchun
+`resource.data.get('visibility', 'all')` har doim standart qiymatni qaytaradi va
+tekshiruv hech narsani to'smaydi (emulyatorda sinab ko'rilgan). To'g'ri yechim —
+hujjatga denormalizatsiya qilingan `readers` massivi, klient so'rovida
+`where('readers', 'array-contains-any', [...])` va mavjud hujjatlar uchun migratsiya.
+Hozircha ilova `visibility` ni hech qachon yozmaydi, shuning uchun teshik uyquda.
 
 `users/{uid}` ga yozishda `email` **auth tokenidagi email bilan mos** kelishi shart.
 Aks holda foydalanuvchi o'z hujjatiga begona email yozib qo'yishi mumkin edi, va
 o'sha odamni taklif qilgan admin `findByEmail` orqali hujumchining `uid` ini olib,
 uni ish maydoniga qo'shib yuborardi.
 
-## Tashkilotlar — nega ish maydoni **ichida**
+## Nega tashkilot qatlami yo'q
 
-Tashkilot (`workspaces/{wid}/organizations/{oid}`) — odamlarning bir qismi va ular
-ishlaydigan to'plamlar. Maqsad bitta: ish maydonining hamma a'zosi hamma to'plamni
-ko'rmasin.
+Bir muddat ish maydonlari ustida `organizations/` qatlami bor edi. Olib tashlandi, chunki
+u maydonning nusxasi edi: aynan o'sha `name`, `description`, `ownerId`, `memberIds` va
+aynan o'sha `owner | admin | member` rollari, aynan o'sha "rolni faqat ega o'zgartiradi"
+qoidasi. Ya'ni ikki xil tushuncha emas, bitta tushunchaning ikki nusxasi — va ular
+bir-biridan uzilib qolardi.
 
-Ilgari `organizations/` aynan ish maydoni **ustida** turgan va `bf4d4eb` da olib
-tashlangan, chunki u maydonning nusxasi edi: o'sha `name`, `ownerId`, `memberIds`
-va o'sha `owner | admin | member` rollari. Ichkarida esa u yangi tushuncha —
-na nomlar, na rollar takrorlanmaydi (`lead | member`), va u faqat to'plamlarni
-qamraydi.
+Natijada dostup uch qatlamga bo'linib ketgandi: tashkilot a'zosi → maydon a'zosi → to'plam
+granti. Uchinchisi (`accessIndex` bilan viewer/editor/admin) "faqat ayrim odamlar bu
+to'plamni ko'rsin" degan ishni allaqachon bajaradi, ya'ni o'rtadagi qatlam baribir ortiqcha
+edi.
 
-**Bitta to'plam — ko'pi bilan bitta tashkilot** (`ApiCollection.orgId`). Shu sababli
-qoidalar org rolini **bitta `get()`** bilan oladi (`orgRole(wid, col.orgId)`);
-agar to'plam bir nechta tashkilotga tegishli bo'lsa, qoida ularni aylanib chiqa
-olmasdi. `access` dagi `org:<oid>` yozuvi esa o'sha tashkilotning darajasini
-(`viewer|editor|admin`) saqlaydi va UI'da ko'rinadi; `lead` har doim `admin`.
+Qoidalar tomonidan narxi ham bor edi: har bir `isMemberOf` chaqirig'i `orgGate` orqali
+qo'shimcha `get()` sarflardi, chiqarilgan odamning dostupi ikki joyda tekshirilardi, maydonga
+odam qo'shish esa avval uni tashkilotga qo'shishni talab qilardi.
 
-Tashkilot ichida yaratilgan to'plam darhol `permissions: 'strict'` va
-`visibility: 'restricted'` bilan yoziladi — aks holda maydonlar hujjatda turardi-yu,
-hech qachon yozilmagani uchun hech narsani to'smasdi (ilgari aynan shunday edi).
-
-Eski `teamId` maydoni va `team:<id>` grant kalitlari o'qishda `orgId` va `org:<id>`
-ga o'giriladi, migratsiya skripti kerak emas. Jamoalar (teams) feature'i esa
-umuman yo'q — undan faqat shu ikki qoldiq qolgan edi.
-
-**Denormalizatsiya qayerda yangilanadi.** `readers` ikki narsadan yig'iladi:
-to'plamning `access` kaliti va tashkilot a'zolari. Shuning uchun u
-to'plam yaratilganda, `setAccess` da, `setOrg` da va **tashkilot a'zosi
-o'zgarganda** qayta hisoblanadi. Oxirgisi `organizations` feature'idan
-`OrgCollectionsPort` (`refreshReaders` / `detachOrg`) orqali chaqiriladi, to'plam
-id'lari esa allaqachon yuklangan ro'yxatdan keladi — `where('orgId', '==', …)`
-so'rovini tashkilot `lead`i baribir bajara olmasdi, chunki `list` `readers`
-filtrini talab qiladi.
-
-Tashkilot o'chirilganda uning to'plamlari **ochilmaydi**: `orgId` tozalanadi,
-lekin `visibility` `restricted` bo'lib qoladi va `readers` faqat ochiq
-grantlardan yig'iladi — ya'ni ular maydon adminlariga ko'rinadi. Fail-closed.
+Agar kelajakda bir nechta maydonni qamrab turadigan **bitta odamlar ro'yxati** kerak bo'lsa,
+uni qaytarishdan oldin shuni o'ylash kerak: bu haqiqatan yangi tushunchami, yoki maydonning
+o'zi shu ishni bajara oladimi.
 
 ## Ma'lumot modeli
 
@@ -222,10 +175,8 @@ grantlardan yig'iladi — ya'ni ular maydon adminlariga ko'rinadi. Fail-closed.
 users/{uid}                                              email → uid katalogi
 workspaces/{wid}                                         name, ownerId, memberIds[]
 workspaces/{wid}/members/{uid}                           email, displayName, role
-workspaces/{wid}/organizations/{oid}                     name, icon, color, members{uid: lead|member}
-workspaces/{wid}/collections/{cid}                       name, baseUrl, headers, auth, variables,
-                                                         orgId, access, accessIndex, readers,
-                                                         visibility, permissions
+workspaces/{wid}/teams/{tid}                             name, memberIds[]
+workspaces/{wid}/collections/{cid}                       name, baseUrl, headers, auth, variables
 workspaces/{wid}/collections/{cid}/folders/{fid}         parentId, name, order
 workspaces/{wid}/collections/{cid}/endpoints/{eid}       RequestDef (folderId bilan)
 ```
@@ -292,7 +243,7 @@ berilgan id'lar ro'yxatini o'chiradi.
 a'zolikni aynan shundan tekshiradi (`request.auth.uid in workspace.data.memberIds`).
 Subkolleksiyalarga ruxsat bitta `match /{document=**}` qoidasi orqali beriladi.
 
-**`users/` katalogi nega kerak.** Odamni ish maydoniga biriktirish uchun email'dan `uid`
+**`users/` katalogi nega kerak.** Odamni jamoaga biriktirish uchun email'dan `uid`
 topish kerak, Firebase Auth esa buni klientdan bermaydi (faqat Admin SDK). Shuning
 uchun har kirishda `users/{uid}` yangilanadi va qoidalar uni har qanday tizimga
 kirgan foydalanuvchiga o'qishga ruxsat beradi. Bu ataylab qilingan yon berish:
@@ -725,10 +676,10 @@ Hozircha `scope` faqat to'plam o'zgaruvchilaridan yig'iladi (`send-request` ni
 
 ## Identifikatsiya (ikonka va rang)
 
-Ish maydoni, tashkilot va to'plamda `icon` (kalit, masalan `server`) va `color`
+Ish maydoni, jamoa va to'plamda `icon` (kalit, masalan `server`) va `color`
 (`orange|blue|violet|emerald|rose|amber|cyan|slate`) maydonlari bor. Eski hujjatlarda
-ular yo'q — `readAppearance` standart qiymat beradi (maydon layers/orange, tashkilot
-users/violet, to'plam folder/blue), migratsiya kerak emas.
+ular yo'q — `readAppearance` standart qiymat beradi (maydon layers/orange, jamoa
+users/slate, to'plam folder/blue), migratsiya kerak emas.
 
 Ranglar `index.css` da `--entity-*` tokenlari; `shared/ui/entity-tone.ts` ularni
 Tailwind sinflariga (to'liq literal, shuning uchun purge buzilmaydi) xaritalaydi.
@@ -737,9 +688,9 @@ uchala turdagi yaratish/tahrirlash oynasi. Ikonka kaliti `shared/ui/entity-icons
 dagi reestrda; noma'lum kalit `folder` ga tushadi.
 
 Ish maydoni sahifasi `workspace.$workspaceId._tabs.*` marshrutlari (pathless layout):
-Umumiy / To'plamlar / Tashkilotlar / A'zolar / Hujjatlar tablari alohida URL.
+Umumiy / To'plamlar / Jamoalar / A'zolar / Hujjatlar tablari alohida URL.
 
-Ish maydoni sozlamalari alohida sahifada (`workspace.$workspaceId.settings.tsx`). O'chirish faqat u yerda, egaga, nomni yozib tasdiqlagandan keyin: gateway avval a'zolar, muhitlar, tashkilotlar, so'ng har bir to'plamning endpoint va papkalarini, keyin to'plamlarni va oxirida maydon hujjatini o'chiradi. Ega a'zo hujjatini o'chirishga `firestore.rules` ruxsat beradi.
+Ish maydoni sozlamalari alohida sahifada (`workspace.$workspaceId.settings.tsx`). O'chirish faqat u yerda, egaga, nomni yozib tasdiqlagandan keyin: gateway avval a'zolar, muhitlar, jamoalar, so'ng har bir to'plamning endpoint va papkalarini, keyin to'plamlarni va oxirida maydon hujjatini o'chiradi. Ega a'zo hujjatini o'chirishga `firestore.rules` ruxsat beradi.
 
 Avatar rangi hujjatda saqlanmaydi: `localStorage` da (qurilma bo'yicha), boshqalar uchun
 id'dan hisoblanadi.

@@ -2,12 +2,12 @@ import type { EntityColor } from '@/core/domain/entity-appearance'
 import type { KeyValue } from '@/core/domain/http'
 import type { EnvVariable } from '@/features/environments/domain/environment'
 import type { AuthConfig } from '@/features/request/domain/request'
-import type { AccessGrant, CollectionVisibility } from './access'
+import type { AccessGrant } from './access'
 
 export interface ApiCollection {
   id: string
   workspaceId: string
-  orgId: string | null
+  teamId: string | null
   name: string
   description: string
   labels: string[]
@@ -19,7 +19,6 @@ export interface ApiCollection {
   auth: AuthConfig
   variables: EnvVariable[]
   access: Record<string, AccessGrant>
-  visibility: CollectionVisibility
   createdAt: number
   updatedAt: number
 }
