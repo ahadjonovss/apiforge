@@ -17,6 +17,7 @@ import {
   type DocumentData,
 } from 'firebase/firestore'
 import { db } from '@/core/config/firebase'
+import { viewerTokens } from '@/features/collections/domain/access'
 import { toDataFailure } from '@/core/domain/data-error'
 import { WORKSPACE_APPEARANCE, readAppearance } from '@/core/domain/entity-appearance'
 import { newId } from '@/core/lib/id'
@@ -71,14 +72,15 @@ async function deleteAll(ref: CollectionReference): Promise<void> {
 export const firestoreWorkspaceGateway: WorkspaceGateway = {
   async stats(workspaceId, userId) {
     try {
-      const [collections, member] = await Promise.all([
-        getCountFromServer(collection(db, WORKSPACES, workspaceId, 'collections')),
-        getDoc(doc(db, WORKSPACES, workspaceId, MEMBERS, userId)),
-      ])
-      return {
-        collections: collections.data().count,
-        role: member.exists() ? (member.data().role ?? 'member') : null,
-      }
+      const member = await getDoc(doc(db, WORKSPACES, workspaceId, MEMBERS, userId))
+      const role = member.exists() ? (member.data().role ?? 'member') : null
+      const reference = collection(db, WORKSPACES, workspaceId, 'collections')
+      const visible =
+        role === 'owner' || role === 'admin'
+          ? reference
+          : query(reference, where('readers', 'array-contains-any', viewerTokens(userId)))
+      const collections = await getCountFromServer(visible)
+      return { collections: collections.data().count, role }
     } catch (error) {
       throw toDataFailure(error)
     }
@@ -172,6 +174,7 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
 
       await deleteAll(collection(root, MEMBERS))
       await deleteAll(collection(root, 'environments'))
+      await deleteAll(collection(root, 'organizations'))
 
       for (const entry of collections.docs) {
         await deleteAll(collection(entry.ref, 'endpoints'))

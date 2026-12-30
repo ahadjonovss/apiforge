@@ -74,8 +74,9 @@ service cloud.firestore {
       return col.readers.hasAny(['all', 'user:' + request.auth.uid]);
     }
 
-    function orgMembersAreWorkspaceMembers(workspaceId, data) {
-      return data.get('members', {}).keys().hasOnly(workspaceOf(workspaceId).data.memberIds);
+    function orgMembersAllowed(workspaceId, after, known) {
+      return after.get('members', {}).keys()
+        .hasOnly(workspaceOf(workspaceId).data.memberIds.concat(known));
     }
 
     function canReadCollection(workspaceId, col) {
@@ -169,9 +170,13 @@ service cloud.firestore {
       match /organizations/{orgId} {
         allow read: if isMemberOf(workspaceId);
         allow create: if isAdminOf(workspaceId)
-          && orgMembersAreWorkspaceMembers(workspaceId, request.resource.data);
+          && orgMembersAllowed(workspaceId, request.resource.data, []);
         allow update: if (isAdminOf(workspaceId) || orgRole(workspaceId, orgId) == 'lead')
-          && orgMembersAreWorkspaceMembers(workspaceId, request.resource.data);
+          && orgMembersAllowed(
+            workspaceId,
+            request.resource.data,
+            resource.data.get('members', {}).keys()
+          );
         allow delete: if isAdminOf(workspaceId);
       }
 

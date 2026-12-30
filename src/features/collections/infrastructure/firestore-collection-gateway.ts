@@ -136,6 +136,25 @@ function toEndpoint(id: string, data: DocumentData): RequestDef {
   return createRequest({ ...(data as Partial<RequestDef>), id })
 }
 
+const MEMBERS = 'members'
+
+async function isWorkspaceAdmin(workspaceId: string, viewerId: string): Promise<boolean> {
+  if (!viewerId) return false
+  try {
+    const snapshot = await getDoc(doc(db, WORKSPACES, workspaceId, MEMBERS, viewerId))
+    const role = snapshot.exists() ? snapshot.data().role : null
+    return role === 'owner' || role === 'admin'
+  } catch {
+    return false
+  }
+}
+
+function sortCollections(workspaceId: string, entries: QueryDocumentSnapshot[]): ApiCollection[] {
+  return entries
+    .map((entry) => toCollection(workspaceId, entry.id, entry.data()))
+    .sort((a, b) => a.createdAt - b.createdAt)
+}
+
 async function backfillIndexes(workspaceId: string, entries: QueryDocumentSnapshot[]) {
   const batch = writeBatch(db)
   let pending = 0
@@ -156,25 +175,25 @@ async function backfillIndexes(workspaceId: string, entries: QueryDocumentSnapsh
 export const firestoreCollectionGateway: CollectionGateway = {
   async list(workspaceId, viewerId) {
     const reference = collection(db, WORKSPACES, workspaceId, COLLECTIONS)
-    const [everything, mine] = await Promise.allSettled([
-      getDocs(reference),
-      getDocs(query(reference, where('readers', 'array-contains-any', viewerTokens(viewerId)))),
-    ])
 
-    if (everything.status === 'fulfilled') {
-      void backfillIndexes(workspaceId, everything.value.docs)
-      return everything.value.docs
-        .map((entry) => toCollection(workspaceId, entry.id, entry.data()))
-        .sort((a, b) => a.createdAt - b.createdAt)
+    if (await isWorkspaceAdmin(workspaceId, viewerId)) {
+      try {
+        const snapshot = await getDocs(reference)
+        void backfillIndexes(workspaceId, snapshot.docs)
+        return sortCollections(workspaceId, snapshot.docs)
+      } catch {
+        // fall through to the scoped query
+      }
     }
 
-    if (mine.status === 'fulfilled') {
-      return mine.value.docs
-        .map((entry) => toCollection(workspaceId, entry.id, entry.data()))
-        .sort((a, b) => a.createdAt - b.createdAt)
+    try {
+      const snapshot = await getDocs(
+        query(reference, where('readers', 'array-contains-any', viewerTokens(viewerId))),
+      )
+      return sortCollections(workspaceId, snapshot.docs)
+    } catch (error) {
+      throw toDataFailure(error)
     }
-
-    throw toDataFailure(mine.reason)
   },
 
   async get(workspaceId, collectionId) {

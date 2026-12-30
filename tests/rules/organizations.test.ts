@@ -3,6 +3,7 @@ import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -122,5 +123,20 @@ describe('организации', () => {
   test('удаляет только админ пространства', async () => {
     await assertFails(deleteDoc(org('orgLead')))
     await assertSucceeds(deleteDoc(org('admin')))
+  })
+})
+
+describe('ish maydonidan chiqarilgan odam', () => {
+  test('tashkilotda qolgan begona uid olib tashlanadi, yangisi qo‘shilmaydi', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), 'workspaces', WS, 'organizations', ORG), {
+        'members.ghost': 'member',
+      })
+    })
+
+    const db = dbOf('admin')
+    const org = doc(db, 'workspaces', WS, 'organizations', ORG)
+    await assertFails(updateDoc(org, { 'members.outsider': 'member' }))
+    await assertSucceeds(updateDoc(org, { 'members.ghost': deleteField() }))
   })
 })
