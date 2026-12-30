@@ -11,6 +11,7 @@ import { formatDate } from '@/core/lib/format'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
 import { EntityTile } from '@/shared/ui/entity-tile'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
+import { useOrganizationsStore } from '@/features/organizations'
 import { useWorkspaceActions } from './use-workspace-actions'
 import { useWorkspacesStore } from './workspaces-store'
 import { useT } from '@/app/providers/i18n-provider'
@@ -18,6 +19,7 @@ import { useT } from '@/app/providers/i18n-provider'
 const TABS = [
   { to: '/workspace/$workspaceId', key: 'overview', exact: true },
   { to: '/workspace/$workspaceId/collections', key: 'collections', exact: false },
+  { to: '/workspace/$workspaceId/organizations', key: 'organizations', exact: false },
   { to: '/workspace/$workspaceId/members', key: 'members', exact: false },
   { to: '/workspace/$workspaceId/docs', key: 'docs', exact: false },
 ] as const
@@ -34,6 +36,9 @@ export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
   const collectionsError = useCollectionsStore((state) => state.error)
   const loadCollections = useCollectionsStore((state) => state.loadCollections)
 
+  const organizations = useOrganizationsStore((state) => state.organizations)
+  const loadOrganizations = useOrganizationsStore((state) => state.loadOrganizations)
+
   const actions = useWorkspaceActions(workspaceId)
   const [settled, setSettled] = useState(false)
 
@@ -41,7 +46,8 @@ export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
     setSettled(false)
     void openWorkspace(workspaceId).finally(() => setSettled(true))
     void loadCollections(workspaceId)
-  }, [workspaceId, openWorkspace, loadCollections])
+    void loadOrganizations(workspaceId)
+  }, [workspaceId, openWorkspace, loadCollections, loadOrganizations])
 
   if (current?.id !== workspaceId && !settled) {
     return (
@@ -71,6 +77,7 @@ export function WorkspaceLayout({ workspaceId }: { workspaceId: string }) {
   const ownerName = owner?.displayName || owner?.email || ''
   const counts: Record<string, number | undefined> = {
     collections: collections.length,
+    organizations: organizations.length,
     members: members.length,
   }
 

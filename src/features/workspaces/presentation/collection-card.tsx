@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { Lock } from 'lucide-react'
 import { EntityTile } from '@/shared/ui/entity-tile'
 import { entityTone } from '@/shared/ui/entity-tone'
 import type { ApiCollection } from '@/features/collections/domain/collection'
@@ -41,6 +42,12 @@ export function CollectionCard({
               )}
             >
               {t('workspace.endpointCount', { count: endpoints })}
+            </span>
+          )}
+          {collection.visibility === 'restricted' && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+              <Lock className="size-2.5" />
+              {t('collection.restricted')}
             </span>
           )}
           {collection.labels.map((label) => (

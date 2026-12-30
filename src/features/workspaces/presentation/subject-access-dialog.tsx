@@ -4,6 +4,7 @@ import { Modal } from '@/shared/ui/modal'
 import { useT } from '@/app/providers/i18n-provider'
 import { grantsForSubject, type AccessSubject } from '@/features/collections/domain/access'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
+import { useOrganizationsStore } from '@/features/organizations'
 import type { WorkspaceMember } from '../domain/workspace'
 
 export function SubjectAccessDialog({
@@ -17,12 +18,17 @@ export function SubjectAccessDialog({
 }) {
   const t = useT()
   const collections = useCollectionsStore((state) => state.collections)
+  const organizations = useOrganizationsStore((state) => state.organizations)
 
   const name = useMemo(() => {
     if (!subject) return ''
+    if (subject.type === 'org') {
+      const org = organizations.find((item) => item.id === subject.id)
+      return org ? org.name : t('access.unknownOrg')
+    }
     const member = members.find((item) => item.userId === subject.id)
     return member ? member.displayName || member.email : t('access.unknownUser')
-  }, [subject, members, t])
+  }, [subject, members, organizations, t])
 
   const grants = useMemo(
     () => (subject ? grantsForSubject(collections, subject) : []),
@@ -41,7 +47,9 @@ export function SubjectAccessDialog({
     <Modal
       open
       title={t('access.subjectTitle', { name })}
-      description={t('access.subjectUserHint')}
+      description={
+        subject.type === 'org' ? t('access.subjectOrgHint') : t('access.subjectUserHint')
+      }
       onClose={onClose}
     >
       {grants.length === 0 ? (
