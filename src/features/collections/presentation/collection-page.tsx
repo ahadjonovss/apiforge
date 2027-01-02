@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels'
 import {
+  ChevronLeft,
   ChevronRight,
   Search,
   BookOpen,
@@ -10,7 +11,6 @@ import {
   FilePlus2,
   Link2,
   FolderPlus,
-  Home,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -116,6 +116,9 @@ export function CollectionPage({
   const ensureWorkspace = useWorkspacesStore((state) => state.ensureWorkspace)
   const workspaceScript = useWorkspacesStore((state) =>
     state.current?.id === workspaceId ? state.current.script : '',
+  )
+  const workspaceName = useWorkspacesStore((state) =>
+    state.current?.id === workspaceId ? state.current.name : '',
   )
 
   useEffect(() => {
@@ -462,7 +465,16 @@ export function CollectionPage({
         onResize={() => setCollapsed(sidebarRef.current?.isCollapsed() ?? false)}
       >
         <aside className={cn('flex h-full flex-col bg-card', collapsed && 'hidden')}>
-          <div className="flex items-center gap-3 px-3 pb-2 pt-3">
+          <Link
+            to="/workspace/$workspaceId"
+            params={{ workspaceId }}
+            title={t('collection.backToWorkspace')}
+            className="mx-3 mt-2.5 flex min-w-0 items-center gap-1 self-start rounded px-1 py-0.5 text-[11px] text-muted-foreground transition hover:bg-accent hover:text-foreground"
+          >
+            <ChevronLeft className="size-3 shrink-0" />
+            <span className="truncate">{workspaceName || t('collection.backToWorkspace')}</span>
+          </Link>
+          <div className="flex items-center gap-3 px-3 pb-2 pt-1.5">
             <EntityTile icon={current.icon} color={current.color} size="md" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{current.name}</p>
@@ -470,15 +482,6 @@ export function CollectionPage({
                 {current.baseUrl || `${t('collection.baseUrl')} — ${t('collection.baseUrlUnset')}`}
               </p>
             </div>
-            <Link
-              to="/workspace/$workspaceId"
-              params={{ workspaceId }}
-              aria-label={t('collection.backToWorkspace')}
-              title={t('collection.backToWorkspace')}
-              className="rounded p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground"
-            >
-              <Home className="size-3.5" />
-            </Link>
             <button
               type="button"
               aria-label={t('collection.export')}
