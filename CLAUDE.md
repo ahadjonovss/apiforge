@@ -316,10 +316,13 @@ sinash mumkin.
 
 ## Konfiguratsiya qayerda turadi
 
-Firebase web konfiguratsiyasi `core/config/firebase-config.ts` da, `.env` faqat
-ustidan yozadi. Sabab: Vercel repodagi `.env.*` fayllarini build'ga bermaydi,
-faqat dashboard'dagi o'zgaruvchilarni beradi — bo'sh `apiKey` esa
-`auth/invalid-api-key` bilan butun ilovani ishga tushirmay qo'yadi.
+Firebase web konfiguratsiyasi faqat `core/config/firebase-config.ts` da turadi va
+**build rejimi** bo'yicha tanlanadi: `production` → `apiforge-prod`, qolgani →
+`apiforge-dev`. `VITE_FIREBASE_*` o'zgaruvchilari ataylab o'qilmaydi. Sabab: Vite
+tizimdagi `VITE_*` ni `.env.production` dan ustun qo'yadi, va Vercel dashboard'da
+qolib ketgan dev qiymatlari (yoki bo'sh qiymat → dev standarti) prod saytni oylar
+davomida jimgina `apiforge-dev` ga ulab turgan. Ko'chirish qadamlari
+`scripts/migrate-to-prod/README.md` da.
 
 Bu qiymatlar maxfiy emas: ular baribir klient bundle'iga tushadi, himoya esa
 `firestore.rules` va Auth orqali. Shu sababli ularni kodda saqlash xavf emas,

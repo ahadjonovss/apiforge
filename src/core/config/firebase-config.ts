@@ -1,9 +1,6 @@
 import type { FirebaseOptions } from 'firebase/app'
 
-const DEFAULTS: Required<Pick<
-  FirebaseOptions,
-  'apiKey' | 'authDomain' | 'projectId' | 'storageBucket' | 'messagingSenderId' | 'appId'
->> & { measurementId: string } = {
+const DEV: FirebaseOptions = {
   apiKey: 'AIzaSyC5V8ApA2ueCpASKw1mCH6knKb4SCgd3R0',
   authDomain: 'apiforge-dev.firebaseapp.com',
   projectId: 'apiforge-dev',
@@ -13,23 +10,23 @@ const DEFAULTS: Required<Pick<
   measurementId: 'G-QHT48540YC',
 }
 
+const PROD: FirebaseOptions = {
+  apiKey: 'AIzaSyBtacavMcszYO7ixr2eOvHHDrMFE-qUGyo',
+  authDomain: 'apiforge-prod.firebaseapp.com',
+  projectId: 'apiforge-prod',
+  storageBucket: 'apiforge-prod.firebasestorage.app',
+  messagingSenderId: '1053369047632',
+  appId: '1:1053369047632:web:d88e3154d15b6e0ca04f55',
+  measurementId: 'G-SG9SESTCNP',
+}
+
 function pick(value: string | undefined, fallback: string): string {
   const trimmed = value?.trim()
   return trimmed ? trimmed : fallback
 }
 
-export const firebaseConfig: FirebaseOptions = {
-  apiKey: pick(import.meta.env.VITE_FIREBASE_API_KEY, DEFAULTS.apiKey),
-  authDomain: pick(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN, DEFAULTS.authDomain),
-  projectId: pick(import.meta.env.VITE_FIREBASE_PROJECT_ID, DEFAULTS.projectId),
-  storageBucket: pick(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET, DEFAULTS.storageBucket),
-  messagingSenderId: pick(
-    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-    DEFAULTS.messagingSenderId,
-  ),
-  appId: pick(import.meta.env.VITE_FIREBASE_APP_ID, DEFAULTS.appId),
-  measurementId: pick(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID, DEFAULTS.measurementId),
-}
+export const firebaseConfig: FirebaseOptions =
+  import.meta.env.MODE === 'production' ? PROD : DEV
 
 export const functionsRegion = pick(import.meta.env.VITE_FUNCTIONS_REGION, 'europe-west3')
 
