@@ -1,35 +1,31 @@
-export const LABEL_MAX_LENGTH = 24
-export const LABELS_PER_COLLECTION = 8
+export const COLLECTION_LABELS = ['web', 'mobile', 'service', 'other'] as const
 
-export function normalizeLabel(input: string): string {
-  return input
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .slice(0, LABEL_MAX_LENGTH)
-    .trim()
+export type CollectionLabel = (typeof COLLECTION_LABELS)[number]
+
+export const LABEL_ICONS: Record<CollectionLabel, string> = {
+  web: 'globe',
+  mobile: 'smartphone',
+  service: 'server',
+  other: 'folder',
 }
 
-export function addLabel(labels: string[], input: string): string[] {
-  const label = normalizeLabel(input)
-  if (!label) return labels
-  if (labels.includes(label)) return labels
-  if (labels.length >= LABELS_PER_COLLECTION) return labels
-  return [...labels, label]
+export function isCollectionLabel(value: unknown): value is CollectionLabel {
+  return typeof value === 'string' && (COLLECTION_LABELS as readonly string[]).includes(value)
 }
 
-export function removeLabel(labels: string[], label: string): string[] {
-  return labels.filter((item) => item !== label)
+export function readLabels(raw: unknown): CollectionLabel[] {
+  if (!Array.isArray(raw)) return []
+  const found = raw
+    .map((item) => (typeof item === 'string' ? item.trim().toLowerCase() : item))
+    .find(isCollectionLabel)
+  return found ? [found] : []
 }
 
-export function collectLabels(collections: { labels: string[] }[]): string[] {
-  const seen = new Set<string>()
-  for (const collection of collections) {
-    for (const label of collection.labels) seen.add(label)
-  }
-  return [...seen].sort((a, b) => a.localeCompare(b))
+export function collectLabels(collections: { labels: string[] }[]): CollectionLabel[] {
+  const present = new Set(collections.flatMap((collection) => collection.labels))
+  return COLLECTION_LABELS.filter((label) => present.has(label))
 }
 
 export function matchesLabels(labels: string[], selected: string[]): boolean {
-  return selected.every((label) => labels.includes(label))
+  return selected.length === 0 || selected.some((label) => labels.includes(label))
 }

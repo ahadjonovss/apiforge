@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -22,8 +22,8 @@ import {
   type CollectionSettingsValues,
 } from '../application/schemas'
 import type { ApiCollection } from '../domain/collection'
-import { collectLabels } from '../domain/label'
-import { LabelEditor } from './label-editor'
+import { LABEL_ICONS, type CollectionLabel } from '../domain/label'
+import { LabelPicker } from './label-picker'
 import { useCollectionsStore } from './collections-store'
 import { useT } from '@/app/providers/i18n-provider'
 
@@ -134,7 +134,6 @@ function SettingsForm({
   const error = useCollectionsStore((state) => state.error)
   const updateSettings = useCollectionsStore((state) => state.updateSettings)
   const removeCollection = useCollectionsStore((state) => state.removeCollection)
-  const allCollections = useCollectionsStore((state) => state.collections)
 
   const { ask, dialog } = useConfirm()
   const user = useAuthStore((state) => state.user)
@@ -146,8 +145,7 @@ function SettingsForm({
     void openWorkspace(workspaceId)
   }, [workspaceId, openWorkspace])
 
-  const [labels, setLabels] = useState<string[]>(collection.labels)
-  const labelSuggestions = useMemo(() => collectLabels(allCollections), [allCollections])
+  const [label, setLabel] = useState<CollectionLabel | null>(collection.labels[0] ?? null)
   const [headers, setHeaders] = useState<KeyValue[]>(collection.headers)
   const [auth, setAuth] = useState<AuthConfig>(collection.auth)
   const [variables, setVariables] = useState<KeyValue[]>(() =>
@@ -201,7 +199,7 @@ function SettingsForm({
     const saved = await updateSettings(workspaceId, collection.id, {
       name: values.name,
       description: values.description,
-      labels,
+      labels: label ? [label] : [],
       baseUrl: values.baseUrl,
       icon: values.icon,
       color: values.color,
@@ -278,10 +276,12 @@ function SettingsForm({
                 {...register('description')}
               />
             </div>
-            <LabelEditor
-              value={labels}
-              suggestions={labelSuggestions}
-              onChange={setLabels}
+            <LabelPicker
+              value={label}
+              onChange={(next) => {
+                setLabel(next)
+                if (next) setValue('icon', LABEL_ICONS[next], { shouldDirty: true })
+              }}
             />
             <TextField
               label={t('collection.baseUrl')}
