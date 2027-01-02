@@ -4,7 +4,9 @@ export type CollectionRole = 'viewer' | 'editor' | 'admin'
 
 export const COLLECTION_ROLES: CollectionRole[] = ['viewer', 'editor', 'admin']
 
-export type SubjectType = 'user'
+export type SubjectType = 'user' | 'team'
+
+export const OPEN_READERS = ['all']
 
 export interface AccessSubject {
   type: SubjectType
@@ -36,7 +38,7 @@ export function parseGrantKey(key: string): AccessSubject | null {
   if (separator < 1) return null
   const type = key.slice(0, separator)
   const id = key.slice(separator + 1)
-  if (!id || type !== 'user') return null
+  if (!id || (type !== 'user' && type !== 'team')) return null
   return { type, id }
 }
 
@@ -73,6 +75,54 @@ export function grantsForSubject(
 export type AccessIndex = Record<CollectionRole, string[]>
 
 const ROLE_RANK: Record<CollectionRole, number> = { viewer: 1, editor: 2, admin: 3 }
+
+export function strongerRole(
+  a: CollectionRole | null,
+  b: CollectionRole | null,
+): CollectionRole | null {
+  if (!a) return b
+  if (!b) return a
+  return ROLE_RANK[a] >= ROLE_RANK[b] ? a : b
+}
+
+export function readersFor(access: Record<string, AccessGrant>, restricted: boolean): string[] {
+  return restricted ? Object.keys(access).filter((key) => parseGrantKey(key)) : OPEN_READERS
+}
+
+export interface ViaTeam {
+  teamId: string
+  role: CollectionRole
+}
+
+export function teamGrants(collection: ApiCollection, teamIds: string[]): ViaTeam[] {
+  return teamIds
+    .map((teamId) => {
+      const grant = collection.access[grantKey({ type: 'team', id: teamId })]
+      return grant ? { teamId, role: grant.role } : null
+    })
+    .filter((entry): entry is ViaTeam => entry !== null)
+}
+
+export function effectiveRole(
+  collection: ApiCollection,
+  userId: string,
+  teamIds: string[],
+): CollectionRole | null {
+  const direct = grantOf(collection, { type: 'user', id: userId })?.role ?? null
+  return teamGrants(collection, teamIds).reduce<CollectionRole | null>(
+    (best, entry) => strongerRole(best, entry.role),
+    direct,
+  )
+}
+
+export function withoutSubject(
+  access: Record<string, AccessGrant>,
+  key: string,
+): Record<string, AccessGrant> {
+  const next = { ...access }
+  delete next[key]
+  return next
+}
 
 export function buildAccessIndex(access: Record<string, AccessGrant>): AccessIndex {
   const index: AccessIndex = { viewer: [], editor: [], admin: [] }

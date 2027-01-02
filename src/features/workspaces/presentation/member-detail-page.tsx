@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, Loader2, Search } from 'lucide-react'
+import { ArrowLeft, Check, Loader2, Lock, Search, Users } from 'lucide-react'
+import { cn } from '@/core/lib/cn'
 import { UserAvatar } from '@/shared/ui/avatar'
 import { DataErrorNote } from '@/shared/ui/data-error-note'
-import { COLLECTION_ROLES, grantOf, type CollectionRole } from '@/features/collections/domain/access'
+import {
+  COLLECTION_ROLES,
+  grantOf,
+  teamGrants,
+  type CollectionRole,
+} from '@/features/collections/domain/access'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
 import { useAuthStore } from '@/features/auth'
 import { RoleBadge } from './role-badge'
@@ -25,6 +31,8 @@ export function MemberDetailPage({
   const error = useWorkspacesStore((state) => state.error)
   const openWorkspace = useWorkspacesStore((state) => state.openWorkspace)
   const changeMemberRole = useWorkspacesStore((state) => state.changeMemberRole)
+  const teams = useWorkspacesStore((state) => state.teams)
+  const setTeamMembership = useWorkspacesStore((state) => state.setTeamMembership)
 
   const collections = useCollectionsStore((state) => state.collections)
   const accessError = useCollectionsStore((state) => state.error)
@@ -125,6 +133,48 @@ export function MemberDetailPage({
         <DataErrorNote error={accessError} />
 
         <section className="flex flex-col gap-3">
+          <div>
+            <h2 className="text-sm font-semibold">{t('member.teams')}</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t('member.teamsHint')}</p>
+          </div>
+          {teams.length === 0 ? (
+            <p className="text-[11px] text-muted-foreground">{t('team.empty')}</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {teams
+                .filter((team) => actions.manages || member.teamIds.includes(team.id))
+                .map((team) => {
+                  const joined = member.teamIds.includes(team.id)
+                  return (
+                    <button
+                      key={team.id}
+                      type="button"
+                      role="switch"
+                      aria-checked={joined}
+                      disabled={!actions.manages}
+                      onClick={() =>
+                        void setTeamMembership(workspaceId, member.userId, team.id, !joined)
+                      }
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition disabled:cursor-default',
+                        joined
+                          ? 'border-primary bg-primary/10 text-foreground'
+                          : 'border-dashed border-border text-muted-foreground hover:border-ring hover:text-foreground',
+                      )}
+                    >
+                      {joined ? <Check className="size-3" /> : <Users className="size-3" />}
+                      {team.name}
+                    </button>
+                  )
+                })}
+              {!actions.manages && member.teamIds.length === 0 && (
+                <p className="text-[11px] text-muted-foreground">{t('member.noTeams')}</p>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold">{t('member.collections')}</h2>
@@ -153,15 +203,30 @@ export function MemberDetailPage({
             ) : (
               visible.map((item) => {
                 const grant = grantOf(item, subject)
+                const viaTeams = teamGrants(item, member.teamIds)
                 return (
                   <div
                     key={item.id}
                     className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-medium">{item.name}</p>
+                      <p className="flex items-center gap-1.5 truncate text-xs font-medium">
+                        {item.name}
+                        {item.restricted && (
+                          <Lock className="size-3 shrink-0 text-muted-foreground" aria-label={t('access.restricted')} />
+                        )}
+                      </p>
                       <p className="truncate text-[11px] text-muted-foreground">
-                        {item.description || t('workspaces.noDescription')}
+                        {viaTeams.length > 0
+                          ? t('member.viaTeams', {
+                              teams: viaTeams
+                                .map((entry) => {
+                                  const name = teams.find((team) => team.id === entry.teamId)?.name ?? '?'
+                                  return `${name} (${t(`access.role.${entry.role}`)})`
+                                })
+                                .join(', '),
+                            })
+                          : item.description || t('workspaces.noDescription')}
                       </p>
                     </div>
                     {blanket ? (

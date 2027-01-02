@@ -20,6 +20,7 @@ export interface ApiCollection {
   auth: AuthConfig
   variables: EnvVariable[]
   access: Record<string, AccessGrant>
+  restricted: boolean
   createdAt: number
   updatedAt: number
 }

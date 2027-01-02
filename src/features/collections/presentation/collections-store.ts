@@ -49,6 +49,8 @@ interface CollectionsState {
     collectionId: string,
     subject: AccessSubject,
   ) => Promise<boolean>
+  setRestricted: (workspaceId: string, collectionId: string, restricted: boolean) => Promise<boolean>
+  forgetSubject: (key: string) => void
   removeCollection: (workspaceId: string, collectionId: string) => Promise<boolean>
 
   openCollection: (workspaceId: string, collectionId: string) => Promise<void>
@@ -227,6 +229,30 @@ export const useCollectionsStore = create<CollectionsState>((set, get) => {
         await collectionService.revokeAccess(workspaceId, collectionId, subject)
         patchAccess(collectionId, grantKey(subject), null)
       }),
+
+    setRestricted: (workspaceId, collectionId, restricted) =>
+      run(async () => {
+        await collectionService.setRestricted(workspaceId, collectionId, restricted)
+        const apply = (item: ApiCollection): ApiCollection =>
+          item.id === collectionId ? { ...item, restricted } : item
+        set((state) => ({
+          collections: state.collections.map(apply),
+          current: state.current ? apply(state.current) : null,
+        }))
+      }),
+
+    forgetSubject: (key) => {
+      const apply = (item: ApiCollection): ApiCollection => {
+        if (!(key in item.access)) return item
+        const access = { ...item.access }
+        delete access[key]
+        return { ...item, access }
+      }
+      set((state) => ({
+        collections: state.collections.map(apply),
+        current: state.current ? apply(state.current) : null,
+      }))
+    },
 
     removeCollection: (workspaceId, collectionId) =>
       run(async () => {

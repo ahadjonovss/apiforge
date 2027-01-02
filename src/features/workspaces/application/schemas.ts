@@ -25,5 +25,8 @@ export const memberRoleSchema = z.object({
   role: z.enum(['admin', 'member']),
 })
 
+export const teamSchema = workspaceSchema
+
 export type WorkspaceValues = z.infer<typeof workspaceSchema>
+export type TeamValues = z.infer<typeof teamSchema>
 export type MemberValues = z.infer<typeof memberSchema>

@@ -19,10 +19,18 @@ service cloud.firestore {
       return isSignedIn() && workspaceOf(workspaceId).data.ownerId == request.auth.uid;
     }
 
-    function roleIn(workspaceId) {
+    function memberData(workspaceId) {
       return get(
         /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)
-      ).data.role;
+      ).data;
+    }
+
+    function roleIn(workspaceId) {
+      return memberData(workspaceId).role;
+    }
+
+    function subjectKeys(workspaceId) {
+      return ['user:' + request.auth.uid].concat(memberData(workspaceId).get('teamKeys', []));
     }
 
     function isAdminOf(workspaceId) {
@@ -35,15 +43,23 @@ service cloud.firestore {
       ).data;
     }
 
-    function holdsLevel(col, level) {
-      return ('user:' + request.auth.uid) in col.get('accessIndex', {}).get(level, []);
+    function holdsLevel(workspaceId, col, level) {
+      return col.get('accessIndex', {}).get(level, []).hasAny(subjectKeys(workspaceId));
     }
 
     function collectionRole(workspaceId, col) {
-      return isAdminOf(workspaceId) || holdsLevel(col, 'admin') ? 3
-        : holdsLevel(col, 'editor') ? 2
-        : holdsLevel(col, 'viewer') ? 1
+      return isAdminOf(workspaceId) || holdsLevel(workspaceId, col, 'admin') ? 3
+        : holdsLevel(workspaceId, col, 'editor') ? 2
+        : holdsLevel(workspaceId, col, 'viewer') ? 1
         : 0;
+    }
+
+    function isReader(workspaceId, col) {
+      return col.readers.hasAny(['all'].concat(subjectKeys(workspaceId)));
+    }
+
+    function teamKeysValid(workspaceId, data) {
+      return data.get('teamKeys', []) is list && data.get('teamKeys', []).size() <= 28;
     }
 
     function canReadCollection(workspaceId, col) {
@@ -71,7 +87,7 @@ service cloud.firestore {
 
     function guardedFieldsUnchanged(before, after) {
       return !after.diff(before).affectedKeys()
-        .hasAny(['access', 'accessIndex', 'permissions', 'visibility']);
+        .hasAny(['access', 'accessIndex', 'readers', 'permissions', 'visibility']);
     }
 
     function modeUnchanged(before, after) {
@@ -116,6 +132,7 @@ service cloud.firestore {
       match /members/{memberId} {
         allow read: if isMemberOf(workspaceId);
         allow create: if isAdminOf(workspaceId)
+          && teamKeysValid(workspaceId, request.resource.data)
           && (
             request.resource.data.role != 'owner'
             || (memberId == request.auth.uid && isOwnerOf(workspaceId))
@@ -123,6 +140,7 @@ service cloud.firestore {
         allow delete: if isAdminOf(workspaceId)
           && (resource.data.role != 'owner' || isOwnerOf(workspaceId));
         allow update: if isAdminOf(workspaceId)
+          && teamKeysValid(workspaceId, request.resource.data)
           && (
             request.resource.data.role == resource.data.role
             || (
@@ -134,6 +152,11 @@ service cloud.firestore {
           );
       }
 
+      match /teams/{teamId} {
+        allow read: if isMemberOf(workspaceId);
+        allow write: if isAdminOf(workspaceId);
+      }
+
       match /environments/{environmentId} {
         allow read: if isMemberOf(workspaceId);
         allow write: if isMemberOf(workspaceId)
@@ -142,7 +165,8 @@ service cloud.firestore {
 
       match /collections/{collectionId} {
         allow get: if canReadCollection(workspaceId, resource.data);
-        allow list: if isMemberOf(workspaceId);
+        allow list: if isMemberOf(workspaceId)
+          && (isAdminOf(workspaceId) || isReader(workspaceId, resource.data));
         allow create: if isMemberOf(workspaceId);
         allow update: if isMemberOf(workspaceId)
           && (

@@ -20,15 +20,25 @@ import { db } from '@/core/config/firebase'
 import { toDataFailure } from '@/core/domain/data-error'
 import { WORKSPACE_APPEARANCE, readAppearance } from '@/core/domain/entity-appearance'
 import { newId } from '@/core/lib/id'
+import {
+  buildAccessIndex,
+  readersFor,
+  withoutSubject,
+  type AccessGrant,
+} from '@/features/collections/domain/access'
 import type {
   AddMemberInput,
   CreateWorkspaceInput,
+  TeamInput,
   WorkspaceGateway,
 } from '../domain/workspace-gateway'
+import { TEAM_APPEARANCE, teamIdsFromKeys, teamKey, type Team } from '../domain/team'
 import type { Workspace, WorkspaceMember } from '../domain/workspace'
 
 const WORKSPACES = 'workspaces'
 const MEMBERS = 'members'
+const TEAMS = 'teams'
+const COLLECTIONS = 'collections'
 
 function toWorkspace(id: string, data: DocumentData): Workspace {
   return {
@@ -53,7 +63,18 @@ function toMember(id: string, data: DocumentData): WorkspaceMember {
     displayName: data.displayName ?? null,
     photoUrl: data.photoUrl ?? null,
     role: data.role ?? 'member',
+    teamIds: teamIdsFromKeys(data.teamKeys),
     joinedAt: data.joinedAt ?? 0,
+  }
+}
+
+function toTeam(id: string, data: DocumentData): Team {
+  return {
+    id,
+    name: data.name ?? '',
+    description: data.description ?? '',
+    ...readAppearance(data, TEAM_APPEARANCE),
+    createdAt: data.createdAt ?? 0,
   }
 }
 
@@ -71,14 +92,17 @@ async function deleteAll(ref: CollectionReference): Promise<void> {
 export const firestoreWorkspaceGateway: WorkspaceGateway = {
   async stats(workspaceId, userId) {
     try {
-      const [collections, member] = await Promise.all([
-        getCountFromServer(collection(db, WORKSPACES, workspaceId, 'collections')),
-        getDoc(doc(db, WORKSPACES, workspaceId, MEMBERS, userId)),
-      ])
-      return {
-        collections: collections.data().count,
-        role: member.exists() ? (member.data().role ?? 'member') : null,
-      }
+      const member = await getDoc(doc(db, WORKSPACES, workspaceId, MEMBERS, userId))
+      const data = member.exists() ? member.data() : null
+      const role = data ? (data.role ?? 'member') : null
+      const ref = collection(db, WORKSPACES, workspaceId, COLLECTIONS)
+      const keys = ['all', `user:${userId}`, ...((data?.teamKeys as string[] | undefined) ?? [])]
+      const scoped =
+        role === 'owner' || role === 'admin'
+          ? ref
+          : query(ref, where('readers', 'array-contains-any', keys.slice(0, 30)))
+      const collections = await getCountFromServer(scoped)
+      return { collections: collections.data().count, role }
     } catch (error) {
       throw toDataFailure(error)
     }
@@ -171,6 +195,7 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
       const collections = await getDocs(collection(root, 'collections'))
 
       await deleteAll(collection(root, MEMBERS))
+      await deleteAll(collection(root, TEAMS))
       await deleteAll(collection(root, 'environments'))
 
       for (const entry of collections.docs) {
@@ -222,6 +247,7 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
         displayName: user.displayName,
         photoUrl: user.photoUrl,
         role,
+        teamIds: [],
         joinedAt: now,
       }
 
@@ -259,6 +285,90 @@ export const firestoreWorkspaceGateway: WorkspaceGateway = {
       await updateDoc(doc(db, WORKSPACES, workspaceId), {
         memberIds: arrayRemove(userId),
         updatedAt: Date.now(),
+      })
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
+  async listTeams(workspaceId) {
+    try {
+      const snapshot = await getDocs(collection(db, WORKSPACES, workspaceId, TEAMS))
+      return snapshot.docs
+        .map((entry) => toTeam(entry.id, entry.data()))
+        .sort((a, b) => a.createdAt - b.createdAt)
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
+  async createTeam(workspaceId, input: TeamInput) {
+    try {
+      const id = newId()
+      const now = Date.now()
+      await setDoc(doc(db, WORKSPACES, workspaceId, TEAMS, id), { ...input, createdAt: now })
+      return { id, ...input, createdAt: now }
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
+  async updateTeam(workspaceId, teamId, input: TeamInput) {
+    try {
+      await updateDoc(doc(db, WORKSPACES, workspaceId, TEAMS, teamId), { ...input })
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
+  async removeTeam(workspaceId, teamId) {
+    try {
+      const key = teamKey(teamId)
+      const [members, collections] = await Promise.all([
+        getDocs(
+          query(
+            collection(db, WORKSPACES, workspaceId, MEMBERS),
+            where('teamKeys', 'array-contains', key),
+          ),
+        ),
+        getDocs(collection(db, WORKSPACES, workspaceId, COLLECTIONS)),
+      ])
+
+      const writes: ((batch: ReturnType<typeof writeBatch>) => void)[] = []
+      for (const entry of members.docs) {
+        writes.push((batch) => batch.update(entry.ref, { teamKeys: arrayRemove(key) }))
+      }
+      for (const entry of collections.docs) {
+        const data = entry.data()
+        const current = (data.access ?? {}) as Record<string, AccessGrant>
+        if (!(key in current)) continue
+        const access = withoutSubject(current, key)
+        writes.push((batch) =>
+          batch.update(entry.ref, {
+            access,
+            accessIndex: buildAccessIndex(access),
+            readers: readersFor(access, data.visibility === 'restricted'),
+            updatedAt: Date.now(),
+          }),
+        )
+      }
+      writes.push((batch) => batch.delete(doc(db, WORKSPACES, workspaceId, TEAMS, teamId)))
+
+      for (let index = 0; index < writes.length; index += BATCH_SIZE) {
+        const batch = writeBatch(db)
+        for (const write of writes.slice(index, index + BATCH_SIZE)) write(batch)
+        await batch.commit()
+      }
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
+  async setTeamMembership(workspaceId, userId, teamId, joined) {
+    try {
+      const key = teamKey(teamId)
+      await updateDoc(doc(db, WORKSPACES, workspaceId, MEMBERS, userId), {
+        teamKeys: joined ? arrayUnion(key) : arrayRemove(key),
       })
     } catch (error) {
       throw toDataFailure(error)
