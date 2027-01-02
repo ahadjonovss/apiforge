@@ -24,6 +24,7 @@ export interface WorkspaceMember {
   displayName: string | null
   photoUrl: string | null
   role: WorkspaceRole
+  teamIds: string[]
   joinedAt: number
 }
 

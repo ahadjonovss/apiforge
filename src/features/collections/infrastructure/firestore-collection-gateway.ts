@@ -6,14 +6,16 @@ import {
   getCountFromServer,
   getDoc,
   getDocs,
+  query,
   runTransaction,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
   type DocumentData,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore'
-import { db } from '@/core/config/firebase'
+import { auth, db } from '@/core/config/firebase'
 import { toDataFailure } from '@/core/domain/data-error'
 import { newId } from '@/core/lib/id'
 import { stripUndefined } from '@/core/lib/plain'
@@ -23,7 +25,13 @@ import {
 } from '@/features/environments/domain/environment'
 import { createRequest } from '@/features/request/application/request-factory'
 import type { RequestDef } from '@/features/request/domain/request'
-import { buildAccessIndex, sameAccessIndex, type AccessGrant } from '../domain/access'
+import {
+  OPEN_READERS,
+  buildAccessIndex,
+  readersFor,
+  sameAccessIndex,
+  type AccessGrant,
+} from '../domain/access'
 import { COLLECTION_APPEARANCE, readAppearance } from '@/core/domain/entity-appearance'
 import type { ApiCollection } from '../domain/collection'
 import type { Folder } from '../domain/folder'
@@ -34,6 +42,7 @@ import type {
 } from '../domain/collection-gateway'
 
 const WORKSPACES = 'workspaces'
+const MEMBERS = 'members'
 const COLLECTIONS = 'collections'
 const ENDPOINTS = 'endpoints'
 const FOLDERS = 'folders'
@@ -80,6 +89,7 @@ function toCollection(workspaceId: string, id: string, data: DocumentData): ApiC
     auth: data.auth ?? { mode: 'none' },
     variables: data.variables ?? [],
     access: toAccess(data),
+    restricted: data.visibility === 'restricted',
     createdAt: data.createdAt ?? 0,
     updatedAt: data.updatedAt ?? 0,
   }
@@ -89,24 +99,57 @@ function toEndpoint(id: string, data: DocumentData): RequestDef {
   return createRequest({ ...(data as Partial<RequestDef>), id })
 }
 
+function sameList(a: unknown, b: string[]): boolean {
+  if (!Array.isArray(a) || a.length !== b.length) return false
+  const left = [...a].sort()
+  const right = [...b].sort()
+  return left.every((item, index) => item === right[index])
+}
+
 async function backfillAccessIndex(entries: QueryDocumentSnapshot[]) {
   const batch = writeBatch(db)
   let pending = 0
   for (const entry of entries) {
-    const access = toAccess(entry.data())
+    const data = entry.data()
+    const access = toAccess(data)
     const index = buildAccessIndex(access)
-    if (sameAccessIndex(entry.data().accessIndex, index)) continue
-    batch.update(entry.ref, { access, accessIndex: index })
+    const readers = readersFor(access, data.visibility === 'restricted')
+    if (sameAccessIndex(data.accessIndex, index) && sameList(data.readers, readers)) continue
+    batch.update(entry.ref, { access, accessIndex: index, readers })
     pending += 1
   }
   if (pending > 0) await batch.commit().catch(() => undefined)
 }
 
+interface ListScope {
+  admin: boolean
+  keys: string[]
+}
+
+async function listScope(workspaceId: string): Promise<ListScope> {
+  const uid = auth.currentUser?.uid
+  if (!uid) return { admin: false, keys: [] }
+  const member = await getDoc(doc(db, WORKSPACES, workspaceId, MEMBERS, uid))
+  const data = member.exists() ? member.data() : {}
+  const role = data.role ?? 'member'
+  const teamKeys = Array.isArray(data.teamKeys) ? (data.teamKeys as string[]) : []
+  return {
+    admin: role === 'owner' || role === 'admin',
+    keys: [...OPEN_READERS, `user:${uid}`, ...teamKeys].slice(0, 30),
+  }
+}
+
+function scopedCollections(workspaceId: string, scope: ListScope) {
+  const ref = collection(db, WORKSPACES, workspaceId, COLLECTIONS)
+  return scope.admin ? ref : query(ref, where('readers', 'array-contains-any', scope.keys))
+}
+
 export const firestoreCollectionGateway: CollectionGateway = {
   async list(workspaceId) {
     try {
-      const snapshot = await getDocs(collection(db, WORKSPACES, workspaceId, COLLECTIONS))
-      void backfillAccessIndex(snapshot.docs)
+      const scope = await listScope(workspaceId)
+      const snapshot = await getDocs(scopedCollections(workspaceId, scope))
+      if (scope.admin) void backfillAccessIndex(snapshot.docs)
       return snapshot.docs
         .map((entry) => toCollection(workspaceId, entry.id, entry.data()))
         .sort((a, b) => a.createdAt - b.createdAt)
@@ -152,6 +195,7 @@ export const firestoreCollectionGateway: CollectionGateway = {
         auth: { mode: 'none' },
         variables: [],
         access,
+        restricted: false,
         createdAt: now,
         updatedAt: now,
       }
@@ -172,6 +216,8 @@ export const firestoreCollectionGateway: CollectionGateway = {
           variables: created.variables,
           access: created.access,
           accessIndex: buildAccessIndex(created.access),
+          readers: OPEN_READERS,
+          visibility: 'all',
           createdAt: now,
           updatedAt: now,
         }),
@@ -217,12 +263,35 @@ export const firestoreCollectionGateway: CollectionGateway = {
       await runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(ref)
         if (!snapshot.exists()) return
-        const access = { ...toAccess(snapshot.data()) }
+        const data = snapshot.data()
+        const access = { ...toAccess(data) }
         if (grant) access[key] = grant
         else delete access[key]
         transaction.update(ref, {
           access,
           accessIndex: buildAccessIndex(access),
+          readers: readersFor(access, data.visibility === 'restricted'),
+          updatedAt: Date.now(),
+        })
+      })
+    } catch (error) {
+      throw toDataFailure(error)
+    }
+  },
+
+  async setRestricted(workspaceId, collectionId, restricted) {
+    try {
+      const ref = doc(db, WORKSPACES, workspaceId, COLLECTIONS, collectionId)
+      await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(ref)
+        if (!snapshot.exists()) return
+        const access = toAccess(snapshot.data())
+        transaction.update(ref, {
+          access,
+          accessIndex: buildAccessIndex(access),
+          readers: readersFor(access, restricted),
+          visibility: restricted ? 'restricted' : 'all',
+          permissions: restricted ? 'strict' : 'legacy',
           updatedAt: Date.now(),
         })
       })

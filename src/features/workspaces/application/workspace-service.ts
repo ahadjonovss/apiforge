@@ -1,8 +1,15 @@
 import { DataFailure } from '@/core/domain/data-error'
 import type { UserLookup } from '../domain/user-lookup'
 import type { WorkspaceGateway, WorkspaceStats } from '../domain/workspace-gateway'
+import type { Team } from '../domain/team'
 import type { Workspace, WorkspaceMember, WorkspaceRole } from '../domain/workspace'
-import { memberSchema, workspaceSchema, type WorkspaceValues } from './schemas'
+import {
+  memberSchema,
+  teamSchema,
+  workspaceSchema,
+  type TeamValues,
+  type WorkspaceValues,
+} from './schemas'
 
 function assertValid(result: { success: boolean; error?: { issues: { message: string }[] } }) {
   if (!result.success) {
@@ -119,6 +126,43 @@ export function createWorkspaceService(gateway: WorkspaceGateway, users: UserLoo
         })
       }
       return gateway.removeMember(workspaceId, userId)
+    },
+
+    listTeams(workspaceId: string): Promise<Team[]> {
+      return gateway.listTeams(workspaceId)
+    },
+
+    createTeam(workspaceId: string, values: TeamValues): Promise<Team> {
+      assertValid(teamSchema.safeParse(values))
+      return gateway.createTeam(workspaceId, {
+        name: values.name.trim(),
+        description: values.description.trim(),
+        icon: values.icon,
+        color: values.color,
+      })
+    },
+
+    updateTeam(workspaceId: string, teamId: string, values: TeamValues): Promise<void> {
+      assertValid(teamSchema.safeParse(values))
+      return gateway.updateTeam(workspaceId, teamId, {
+        name: values.name.trim(),
+        description: values.description.trim(),
+        icon: values.icon,
+        color: values.color,
+      })
+    },
+
+    removeTeam(workspaceId: string, teamId: string): Promise<void> {
+      return gateway.removeTeam(workspaceId, teamId)
+    },
+
+    setTeamMembership(
+      workspaceId: string,
+      userId: string,
+      teamId: string,
+      joined: boolean,
+    ): Promise<void> {
+      return gateway.setTeamMembership(workspaceId, userId, teamId, joined)
     },
   }
 }

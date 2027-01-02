@@ -41,6 +41,7 @@ export function collectionDoc(access: Record<string, Grant>, extra: object = {})
     variables: [],
     access,
     accessIndex: buildAccessIndex(access),
+    readers: ['all'],
     createdAt: 1,
     updatedAt: 1,
     ...extra,

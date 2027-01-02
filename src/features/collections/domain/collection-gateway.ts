@@ -49,6 +49,7 @@ export interface CollectionGateway {
     key: string,
     grant: AccessGrant | null,
   ): Promise<void>
+  setRestricted(workspaceId: string, collectionId: string, restricted: boolean): Promise<void>
   mergeVariables(
     workspaceId: string,
     collectionId: string,

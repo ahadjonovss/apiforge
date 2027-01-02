@@ -81,6 +81,10 @@ export function createCollectionService(gateway: CollectionGateway) {
       return gateway.setAccess(workspaceId, collectionId, grantKey(subject), null)
     },
 
+    setRestricted(workspaceId: string, collectionId: string, restricted: boolean): Promise<void> {
+      return gateway.setRestricted(workspaceId, collectionId, restricted)
+    },
+
     updateSettings(
       workspaceId: string,
       collectionId: string,

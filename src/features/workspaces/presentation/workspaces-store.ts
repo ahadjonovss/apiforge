@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { DataFailure, type DataErrorDetail } from '@/core/domain/data-error'
 import { workspaceService } from '../composition'
-import type { WorkspaceValues } from '../application/schemas'
+import type { TeamValues, WorkspaceValues } from '../application/schemas'
+import type { Team } from '../domain/team'
 import type { Workspace, WorkspaceMember, WorkspaceRole } from '../domain/workspace'
 import type { WorkspaceStats } from '../domain/workspace-gateway'
 
@@ -10,6 +11,7 @@ interface WorkspacesState {
   stats: Record<string, WorkspaceStats>
   current: Workspace | null
   members: WorkspaceMember[]
+  teams: Team[]
   loading: boolean
   pending: boolean
   error: DataErrorDetail | null
@@ -35,6 +37,16 @@ interface WorkspacesState {
     userId: string,
     role: WorkspaceRole,
   ) => Promise<boolean>
+
+  createTeam: (workspaceId: string, values: TeamValues) => Promise<Team | null>
+  updateTeam: (workspaceId: string, teamId: string, values: TeamValues) => Promise<boolean>
+  removeTeam: (workspaceId: string, teamId: string) => Promise<boolean>
+  setTeamMembership: (
+    workspaceId: string,
+    userId: string,
+    teamId: string,
+    joined: boolean,
+  ) => Promise<boolean>
 }
 
 function toDetail(error: unknown): DataErrorDetail {
@@ -58,11 +70,12 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
   }
 
   async function refreshWorkspace(workspaceId: string) {
-    const [current, members] = await Promise.all([
+    const [current, members, teams] = await Promise.all([
       workspaceService.get(workspaceId),
       workspaceService.listMembers(workspaceId),
+      workspaceService.listTeams(workspaceId).catch(() => [] as Team[]),
     ])
-    set({ current, members })
+    set({ current, members, teams })
   }
 
   return {
@@ -70,6 +83,7 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
     stats: {},
     current: null,
     members: [],
+    teams: [],
     loading: false,
     pending: false,
     error: null,
@@ -170,6 +184,62 @@ export const useWorkspacesStore = create<WorkspacesState>((set, get) => {
       run(async () => {
         await workspaceService.changeRole(workspaceId, userId, role)
         set({ members: await workspaceService.listMembers(workspaceId) })
+      }),
+
+    createTeam: async (workspaceId, values) => {
+      let created: Team | null = null
+      await run(async () => {
+        created = await workspaceService.createTeam(workspaceId, values)
+        set((state) => ({ teams: [...state.teams, created as Team] }))
+      })
+      return created
+    },
+
+    updateTeam: (workspaceId, teamId, values) =>
+      run(async () => {
+        await workspaceService.updateTeam(workspaceId, teamId, values)
+        set((state) => ({
+          teams: state.teams.map((team) =>
+            team.id === teamId
+              ? {
+                  ...team,
+                  name: values.name.trim(),
+                  description: values.description.trim(),
+                  icon: values.icon,
+                  color: values.color,
+                }
+              : team,
+          ),
+        }))
+      }),
+
+    removeTeam: (workspaceId, teamId) =>
+      run(async () => {
+        await workspaceService.removeTeam(workspaceId, teamId)
+        set((state) => ({
+          teams: state.teams.filter((team) => team.id !== teamId),
+          members: state.members.map((member) => ({
+            ...member,
+            teamIds: member.teamIds.filter((id) => id !== teamId),
+          })),
+        }))
+      }),
+
+    setTeamMembership: (workspaceId, userId, teamId, joined) =>
+      run(async () => {
+        await workspaceService.setTeamMembership(workspaceId, userId, teamId, joined)
+        set((state) => ({
+          members: state.members.map((member) =>
+            member.userId !== userId
+              ? member
+              : {
+                  ...member,
+                  teamIds: joined
+                    ? [...new Set([...member.teamIds, teamId])]
+                    : member.teamIds.filter((id) => id !== teamId),
+                },
+          ),
+        }))
       }),
   }
 })

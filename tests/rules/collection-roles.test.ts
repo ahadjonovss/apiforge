@@ -1,6 +1,6 @@
 import type { RulesTestEnvironment } from '@firebase/rules-unit-testing'
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
-import { deleteDoc, deleteField, doc, getDoc, getDocs, collection, setDoc, updateDoc } from 'firebase/firestore'
+import { deleteDoc, deleteField, doc, getDoc, getDocs, collection, query, setDoc, updateDoc, where } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import {
   OPEN_COLLECTION,
@@ -77,8 +77,22 @@ describe.each(ROWS)('strict, роль: $actor', (row) => {
   test('читает коллекцию', () =>
     verdict(row.read, getDoc(doc(db(), ...col()))))
 
-  test('читает список коллекций', () =>
-    verdict(row.read, getDocs(collection(db(), 'workspaces', WS, 'collections'))))
+  test('читает список коллекций (запрос по readers)', () =>
+    verdict(
+      row.read,
+      getDocs(
+        query(
+          collection(db(), 'workspaces', WS, 'collections'),
+          where('readers', 'array-contains-any', ['all', `user:${row.actor}`]),
+        ),
+      ),
+    ))
+
+  test('без фильтра список видят только владелец и админ', () =>
+    verdict(
+      row.actor === 'owner' || row.actor === 'admin',
+      getDocs(collection(db(), 'workspaces', WS, 'collections')),
+    ))
 
   test('читает папки и запросы', async () => {
     await verdict(row.read, getDoc(doc(db(), ...col(), 'folders', 'f1')))
@@ -242,8 +256,10 @@ describe('существующие защиты не ослаблены', () => 
     await assertFails(updateDoc(doc(dbOf('plain'), 'workspaces', WS), { memberIds: ['plain'] }))
   })
 
-  test('никто не пишет в удалённую коллекцию команд', async () => {
-    await assertFails(setDoc(doc(dbOf('admin'), 'workspaces', WS, 'teams', 't1'), { name: 'x', members: {} }))
+  test('в команды пишет только админ', async () => {
+    await assertSucceeds(setDoc(doc(dbOf('admin'), 'workspaces', WS, 'teams', 't1'), { name: 'x' }))
+    await assertFails(setDoc(doc(dbOf('plain'), 'workspaces', WS, 'teams', 't2'), { name: 'x' }))
+    await assertFails(setDoc(doc(dbOf('outsider'), 'workspaces', WS, 'teams', 't3'), { name: 'x' }))
   })
 })
 

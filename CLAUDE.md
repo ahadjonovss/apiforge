@@ -107,15 +107,25 @@ Ikki daraja, bir-biridan mustaqil:
 | Daraja | Qayerda | Qiymatlar |
 |---|---|---|
 | Ish maydoni | `workspaces/{wid}/members/{uid}.role` | `owner`, `admin`, `member` |
-| Jamoa | `teams/{tid}.members[uid]` | `lead`, `member` |
+| To'plam | `collections/{cid}.access["user:uid" \| "team:tid"]` | `viewer`, `editor`, `admin` |
 
-`Team.members` — **map** (`uid → rol`), massiv emas. Ilgari `memberIds: string[]` edi;
-rollar qo'shilganda massiv + rollar ikki manba bo'lib, bir-biridan uzilib ketardi.
-Gateway eski massivni o'qishda avtomatik map'ga o'giradi, migratsiya skripti kerak emas.
+**Jamoa a'zoligi bitta joyda — `members/{uid}.teamKeys`** (`["team:<tid>"]`).
+`teams/{tid}` da faqat nom, ikonka va rang bor, a'zolar ro'yxati yo'q; jamoa a'zolari
+`teamKeys` bo'yicha topiladi. Ilgari (9852dd0 gacha) a'zolik jamoa hujjatida ham,
+a'zoda ham saqlanib, ikki manba uzilib qolardi — shuning uchun jamoalar o'shanda olib
+tashlangan. Kalit prefiks bilan saqlanadi, chunki qoidalar ro'yxat elementlariga
+prefiks qo'sha olmaydi: `subjectKeys` = `['user:' + uid].concat(teamKeys)`.
+
+Jamoaga qo'shish yoki chiqarish — a'zo hujjatiga bitta `arrayUnion`/`arrayRemove`,
+to'plamlarga tegilmaydi; `holdsLevel` `accessIndex[level].hasAny(subjectKeys)` ga
+qaraydi, ya'ni kirish shu zahoti paydo bo'ladi yoki yo'qoladi. Rol — shaxsiy grant
+va jamoalaridan eng kuchlisi (`effectiveRole`). Jamoa o'chirilganda gateway
+a'zolardan kalitni va to'plamlardan grantni bitta batch'da tozalaydi.
 
 **Qoidalar** (`firestore.rules`), UI emas, haqiqiy chegara:
 
-- jamoalarni yaratish/tahrirlash/o'chirish — `owner` yoki `admin`
+- jamoalarni yaratish/tahrirlash/o'chirish va odamni jamoaga qo'shish — `owner` yoki
+  `admin` (a'zo hujjatini faqat admin yangilaydi, ya'ni o'zini jamoaga qo'sha olmaydi)
 - a'zo qo'shish/chiqarish — `owner` yoki `admin`
 - **rolni o'zgartirish — faqat `owner`**
 - o'z rolini o'zi o'zgartira olmaydi (aks holda oxirgi admin o'zini tushirib,
@@ -125,7 +135,7 @@ Gateway eski massivni o'qishda avtomatik map'ga o'giradi, migratsiya skripti ker
   qayta yozib, owner'ni ham ro'yxatdan chiqarib yuborishi mumkin edi (keyin owner
   o'z ish maydonini ham o'qiy olmay qolardi). Boshqa maydonlar (nom, hujjat) a'zoga
   ochiq, chunki `memberIds` o'zgarmagan update ruxsat etiladi.
-- a'zolar hamma narsani o'qiy oladi
+- a'zolar ochiq to'plamlarni va jamoalar ro'yxatini o'qiy oladi
 
 **To'plam rejimi (`permissions`, `visibility`) — faqat maydon admini.** `strict` shoxida
 `modeUnchanged` tekshiriladi, `legacy` shoxida esa ikkala maydon `guardedFieldsUnchanged`
@@ -134,13 +144,16 @@ admini (maydon admini bo'lmasa ham) `permissions` ni `legacy` ga qaytarib, butun
 cheklovni bir yozuvda bekor qila olardi. `visibility` ham shu sababdan qo'shildi:
 `legacy` da u umuman qo'riqlanmagan edi.
 
-**`allow list` qo'riqlanmaydi — bu ataylab.** `restricted` to'plamning `baseUrl`,
-headerlari va `auth` tokeni ro'yxat so'rovida maydon a'zosiga ko'rinadi. Qoida bilan
-hal qilib bo'lmaydi: `list` bahosida `resource.data` bo'sh bo'ladi, shuning uchun
-`resource.data.get('visibility', 'all')` har doim standart qiymatni qaytaradi va
-tekshiruv hech narsani to'smaydi (emulyatorda sinab ko'rilgan). To'g'ri yechim —
-hujjatga denormalizatsiya qilingan `readers` massivi, klient so'rovida
-`where('readers', 'array-contains-any', [...])` va mavjud hujjatlar uchun migratsiya.
+**Yopiq to'plam va `readers`.** To'plam sozlamalaridagi «Faqat ruxsat berilganlar»
+`visibility: 'restricted'` va `permissions: 'strict'` qiladi. `list` bahosida hujjatlarni
+bittalab filtrlab bo'lmaydi, shuning uchun hujjatda denormalizatsiya qilingan `readers`
+massivi turadi: ochiq to'plamda `['all']`, yopiqda barcha grant kalitlari
+(`readersFor`). Admin filtrsiz so'raydi; oddiy a'zo
+`where('readers', 'array-contains-any', ['all', 'user:<uid>', ...teamKeys])` bilan,
+qoida esa aynan shu ro'yxat bilan `hasAny` qiladi — boshqa jamoa kalitini so'rash rad
+etiladi. `readers` ham `guardedFieldsUnchanged` da. `readers` siz eski hujjat oddiy
+a'zoga ko'rinmaydi: admin ish maydonini ochganda `backfillAccessIndex` uni to'ldiradi,
+prod uchun esa deploy oldidan bir martalik migratsiya kerak (hamma to'plamga `readers: ['all']`).
 Hozircha ilova `visibility` ni hech qachon yozmaydi, shuning uchun teshik uyquda.
 
 `users/{uid}` ga yozishda `email` **auth tokenidagi email bilan mos** kelishi shart.

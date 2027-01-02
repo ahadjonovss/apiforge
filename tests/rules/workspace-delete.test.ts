@@ -41,8 +41,9 @@ describe('удаление пространства владельцем', () =>
     await assertSucceeds(deleteDoc(root))
   })
 
-  test('у подколлекции teams нет правил — её нельзя даже перечислить', async () => {
-    await assertFails(getDocs(collection(doc(dbOf('owner'), 'workspaces', WS), 'teams')))
+  test('команды читают участники, посторонние — нет', async () => {
+    await assertSucceeds(getDocs(collection(doc(dbOf('plain'), 'workspaces', WS), 'teams')))
+    await assertFails(getDocs(collection(doc(dbOf('outsider'), 'workspaces', WS), 'teams')))
   })
 
   test('не владелец пространство не удаляет', async () => {

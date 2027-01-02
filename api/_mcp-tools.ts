@@ -300,7 +300,25 @@ export async function callTool(
     case 'list_collections': {
       const workspaceId = required(args, 'workspaceId')
       await assertMember(db, workspaceId, uid)
-      const docs = await db.list(`workspaces/${workspaceId}/collections`)
+      const member = await db.get(`workspaces/${workspaceId}/members/${uid}`)
+      const role = member?.data.role
+      const teamKeys = Array.isArray(member?.data.teamKeys) ? (member.data.teamKeys as string[]) : []
+      const docs =
+        role === 'owner' || role === 'admin'
+          ? await db.list(`workspaces/${workspaceId}/collections`)
+          : await db.query(`workspaces/${workspaceId}`, 'collections', {
+              fieldFilter: {
+                field: { fieldPath: 'readers' },
+                op: 'ARRAY_CONTAINS_ANY',
+                value: {
+                  arrayValue: {
+                    values: ['all', `user:${uid}`, ...teamKeys]
+                      .slice(0, 30)
+                      .map((key) => ({ stringValue: key })),
+                  },
+                },
+              },
+            })
       return docs.map((doc) => ({
         id: doc.id,
         name: doc.data.name,
