@@ -6,6 +6,7 @@ export interface EntityTone {
   header: string
   text: string
   ring: string
+  border: string
 }
 
 export const ENTITY_TONES: Record<EntityColor, EntityTone> = {
@@ -15,6 +16,7 @@ export const ENTITY_TONES: Record<EntityColor, EntityTone> = {
     header: 'bg-entity-orange/10',
     text: 'text-entity-orange',
     ring: 'ring-entity-orange',
+    border: 'border-entity-orange/40 hover:border-entity-orange',
   },
   blue: {
     soft: 'bg-entity-blue/12 text-entity-blue',
@@ -22,6 +24,7 @@ export const ENTITY_TONES: Record<EntityColor, EntityTone> = {
     header: 'bg-entity-blue/10',
     text: 'text-entity-blue',
     ring: 'ring-entity-blue',
+    border: 'border-entity-blue/40 hover:border-entity-blue',
   },
   violet: {
     soft: 'bg-entity-violet/12 text-entity-violet',
@@ -29,6 +32,7 @@ export const ENTITY_TONES: Record<EntityColor, EntityTone> = {
     header: 'bg-entity-violet/10',
     text: 'text-entity-violet',
     ring: 'ring-entity-violet',
+    border: 'border-entity-violet/40 hover:border-entity-violet',
   },
   emerald: {
     soft: 'bg-entity-emerald/12 text-entity-emerald',
@@ -36,6 +40,7 @@ export const ENTITY_TONES: Record<EntityColor, EntityTone> = {
     header: 'bg-entity-emerald/10',
     text: 'text-entity-emerald',
     ring: 'ring-entity-emerald',
+    border: 'border-entity-emerald/40 hover:border-entity-emerald',
   },
   rose: {
     soft: 'bg-entity-rose/12 text-entity-rose',
@@ -43,6 +48,7 @@ export const ENTITY_TONES: Record<EntityColor, EntityTone> = {
     header: 'bg-entity-rose/10',
     text: 'text-entity-rose',
     ring: 'ring-entity-rose',
+    border: 'border-entity-rose/40 hover:border-entity-rose',
   },
   amber: {
     soft: 'bg-entity-amber/12 text-entity-amber',
@@ -50,6 +56,7 @@ export const ENTITY_TONES: Record<EntityColor, EntityTone> = {
     header: 'bg-entity-amber/10',
     text: 'text-entity-amber',
     ring: 'ring-entity-amber',
+    border: 'border-entity-amber/40 hover:border-entity-amber',
   },
   cyan: {
     soft: 'bg-entity-cyan/12 text-entity-cyan',
@@ -57,6 +64,7 @@ export const ENTITY_TONES: Record<EntityColor, EntityTone> = {
     header: 'bg-entity-cyan/10',
     text: 'text-entity-cyan',
     ring: 'ring-entity-cyan',
+    border: 'border-entity-cyan/40 hover:border-entity-cyan',
   },
   slate: {
     soft: 'bg-entity-slate/12 text-entity-slate',
@@ -64,6 +72,7 @@ export const ENTITY_TONES: Record<EntityColor, EntityTone> = {
     header: 'bg-entity-slate/10',
     text: 'text-entity-slate',
     ring: 'ring-entity-slate',
+    border: 'border-entity-slate/40 hover:border-entity-slate',
   },
 }
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { collectLabels, isCollectionLabel, matchesLabels, readLabels } from './label'
+import {
+  collectLabels,
+  collectionAppearance,
+  isCollectionLabel,
+  matchesLabels,
+  readLabels,
+} from './label'
 
 describe('isCollectionLabel', () => {
   it('accepts only the fixed labels', () => {
@@ -44,5 +50,21 @@ describe('matchesLabels', () => {
   it('matches any selected label', () => {
     expect(matchesLabels(['web'], ['web', 'mobile'])).toBe(true)
     expect(matchesLabels(['service'], ['web', 'mobile'])).toBe(false)
+  })
+})
+
+describe('collectionAppearance', () => {
+  it('follows the type when one is set', () => {
+    expect(collectionAppearance({ labels: ['mobile'], icon: 'folder', color: 'blue' })).toEqual({
+      icon: 'smartphone',
+      color: 'emerald',
+    })
+  })
+
+  it('keeps the stored look without a type', () => {
+    expect(collectionAppearance({ labels: [], icon: 'database', color: 'rose' })).toEqual({
+      icon: 'database',
+      color: 'rose',
+    })
   })
 })
