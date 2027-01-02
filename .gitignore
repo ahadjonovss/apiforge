@@ -42,3 +42,7 @@ src/app/route-tree.gen.ts
 .tanstack/
 # vercel CLI
 .vercel
+
+scripts/migrate-to-prod/auth-export.json
+scripts/migrate-to-prod/hash-config.json
+scripts/migrate-to-prod/live/
