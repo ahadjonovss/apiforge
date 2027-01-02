@@ -48,7 +48,7 @@ export function CollectionCard({
               key={label}
               className="truncate rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
             >
-              {label}
+              {t(`collection.label.${label}`)}
             </span>
           ))}
         </div>

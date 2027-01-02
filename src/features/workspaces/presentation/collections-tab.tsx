@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { cn } from '@/core/lib/cn'
-import { collectLabels, matchesLabels } from '@/features/collections/domain/label'
+import {
+  collectLabels,
+  matchesLabels,
+  type CollectionLabel,
+} from '@/features/collections/domain/label'
 import { useCollectionsStore } from '@/features/collections/presentation/collections-store'
 import { CollectionCard } from './collection-card'
 import { NewCollectionButton } from './new-collection-button'
@@ -15,7 +19,7 @@ export function CollectionsTab({ workspaceId }: { workspaceId: string }) {
   const actions = useWorkspaceActions(workspaceId)
 
   const [search, setSearch] = useState('')
-  const [selected, setSelected] = useState<string[]>([])
+  const [selected, setSelected] = useState<CollectionLabel[]>([])
 
   const labels = useMemo(() => collectLabels(collections), [collections])
   const active = useMemo(
@@ -32,7 +36,7 @@ export function CollectionsTab({ workspaceId }: { workspaceId: string }) {
     )
   }, [collections, search, active])
 
-  const toggle = (label: string) =>
+  const toggle = (label: CollectionLabel) =>
     setSelected((current) =>
       current.includes(label) ? current.filter((item) => item !== label) : [...current, label],
     )
@@ -79,7 +83,7 @@ export function CollectionsTab({ workspaceId }: { workspaceId: string }) {
                   : 'bg-muted text-muted-foreground hover:text-foreground',
               )}
             >
-              {label}
+              {t(`collection.label.${label}`)}
             </button>
           ))}
         </div>

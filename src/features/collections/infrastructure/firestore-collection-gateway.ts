@@ -1,3 +1,4 @@
+import { readLabels } from '../domain/label'
 import {
   collection,
   deleteDoc,
@@ -71,7 +72,7 @@ function toCollection(workspaceId: string, id: string, data: DocumentData): ApiC
     teamId: data.teamId ?? null,
     name: data.name ?? '',
     description: data.description ?? '',
-    labels: data.labels ?? [],
+    labels: readLabels(data.labels),
     ...readAppearance(data, COLLECTION_APPEARANCE),
     docs: data.docs ?? '',
     baseUrl: data.baseUrl ?? '',
