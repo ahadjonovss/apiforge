@@ -22,7 +22,7 @@ import {
   type CollectionSettingsValues,
 } from '../application/schemas'
 import type { ApiCollection } from '../domain/collection'
-import { LABEL_ICONS, type CollectionLabel } from '../domain/label'
+import { LABEL_COLORS, LABEL_ICONS, type CollectionLabel } from '../domain/label'
 import { LabelPicker } from './label-picker'
 import { useCollectionsStore } from './collections-store'
 import { useT } from '@/app/providers/i18n-provider'
@@ -280,7 +280,10 @@ function SettingsForm({
               value={label}
               onChange={(next) => {
                 setLabel(next)
-                if (next) setValue('icon', LABEL_ICONS[next], { shouldDirty: true })
+                if (next) {
+                  setValue('icon', LABEL_ICONS[next], { shouldDirty: true })
+                  setValue('color', LABEL_COLORS[next], { shouldDirty: true })
+                }
               }}
             />
             <TextField

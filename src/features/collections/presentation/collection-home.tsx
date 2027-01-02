@@ -12,6 +12,7 @@ import { DataErrorNote } from '@/shared/ui/data-error-note'
 import type { ApiCollection } from '../domain/collection'
 import { CollectionAccessPanel } from './collection-access-panel'
 import { useCollectionsStore } from './collections-store'
+import { collectionAppearance } from '../domain/label'
 import { useT } from '@/app/providers/i18n-provider'
 
 const TEMPLATE = `# Kirish
@@ -62,7 +63,7 @@ export function CollectionHome({
       <div className="mx-auto flex max-w-4xl flex-col gap-5 p-8">
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">
-            <EntityTile icon={collection.icon} color={collection.color} size="xl" />
+            <EntityTile {...collectionAppearance(collection)} size="xl" />
             <div className="min-w-0">
               <h1 className="truncate text-2xl font-semibold tracking-tight">{collection.name}</h1>
               <p className="mt-1 text-xs text-muted-foreground">

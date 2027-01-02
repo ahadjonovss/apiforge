@@ -48,7 +48,6 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
   if (!current) return null
 
   const endpointTotal = Object.values(endpointCounts).reduce((sum, count) => sum + count, 0)
-  const shownCollections = collections.slice(0, 4)
 
   return (
     <div className="flex flex-col gap-6">
@@ -62,18 +61,9 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
       <div className="flex min-w-0 flex-col gap-8">
         <section className="flex flex-col gap-3">
           <SectionHeader title={t('workspace.collections')}>
-            <div className="flex items-center gap-3">
-              <Link
-                to="/workspace/$workspaceId/collections"
-                params={{ workspaceId }}
-                className="text-xs text-muted-foreground transition hover:text-foreground"
-              >
-                {t('workspace.allCollections')}
-              </Link>
-              {actions.manages && collections.length > 0 && (
-                <NewCollectionButton workspaceId={workspaceId} />
-              )}
-            </div>
+            {actions.manages && collections.length > 0 && (
+              <NewCollectionButton workspaceId={workspaceId} />
+            )}
           </SectionHeader>
 
           {collections.length === 0 ? (
@@ -83,7 +73,7 @@ export function WorkspaceHome({ workspaceId }: { workspaceId: string }) {
             </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
-              {shownCollections.map((item) => (
+              {collections.map((item) => (
                 <CollectionCard
                   key={item.id}
                   workspaceId={workspaceId}

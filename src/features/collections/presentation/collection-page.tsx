@@ -56,6 +56,7 @@ import { useTreeDrag } from './use-tree-drag'
 import { EndpointModal } from './endpoint-modal'
 import { VariableEditModal } from './variable-edit-modal'
 import { FolderModal } from './folder-modal'
+import { collectionAppearance } from '../domain/label'
 import { useT } from '@/app/providers/i18n-provider'
 
 export function CollectionPage({
@@ -475,7 +476,7 @@ export function CollectionPage({
             <span className="truncate">{workspaceName || t('collection.backToWorkspace')}</span>
           </Link>
           <div className="flex items-center gap-3 px-3 pb-2 pt-1.5">
-            <EntityTile icon={current.icon} color={current.color} size="md" />
+            <EntityTile {...collectionAppearance(current)} size="md" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{current.name}</p>
               <p className="truncate font-mono text-[11px] text-muted-foreground">
